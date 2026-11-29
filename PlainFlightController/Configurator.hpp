@@ -58,12 +58,15 @@ class Configurator
     FileSystem::ServoTrims const * const getServoTrims() const {return &m_fileData.servoTrim;};
     const float getBatteryScaler() const {return m_fileData.batteryScaler;};
     FileSystem::AutoLaunch  const * const getAutoLaunch() const {return &m_fileData.autoLaunch;};
+    const char* getBoardName() const {return m_boardName;};
 
     void updateBatteryVoltage(const float batteryVoltage) {m_batteryVoltage = batteryVoltage;};
     void updateImuAngles(const float pitch, const float roll, const float yaw) {m_pitch = pitch; m_roll = roll; m_yaw = yaw;};
 
   private:
     static constexpr char KEY_SCHEMA[] = "Schema";
+    static constexpr char KEY_BOARD[] = "Board";
+    static constexpr uint32_t BOARD_NAME_SIZE = InternalConfig::BOARD_NAME_MAX_LENGTH + 8U;  //"-", 6 hex digits and the terminator
 
     void applyDefault(const Settings::Row& row);
     bool readSetting(const Settings::Row& row, JsonVariantConst fileValue);
@@ -119,13 +122,15 @@ class Configurator
       {"Climb Throttle",&m_fileData.autoLaunch.climbThrottle,         80.0f,             10.0f,     100.0f,     1},
     };
 
-    //Live data
+    bool m_loadedDefault[SETTINGS_COUNT] = {};  //Settings that aremissing or not valid in the file at boot, listed on the web page.
+
+    char m_boardName[BOARD_NAME_SIZE] = {0};   //Unique board name, built in begin()
     float m_batteryVoltage = 0.0f;
     float m_pitch          = 0.0f;
     float m_roll           = 0.0f;
     float m_yaw            = 0.0f;
 
     //Objects
-    WifiConfig wifi = WifiConfig(&m_fileData, &m_batteryVoltage, &m_pitch, &m_roll, &m_yaw);
+    WifiConfig wifi = WifiConfig(&m_fileData, m_boardName, &m_batteryVoltage, &m_pitch, &m_roll, &m_yaw);
     FileSystem fileSys;
 };
