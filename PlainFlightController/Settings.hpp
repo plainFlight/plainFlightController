@@ -53,6 +53,7 @@ namespace Settings
     LEVEL_TRIMS,
     SERVO_TRIMS,
     BATTERY,
+    LAUNCH,
     COUNT     //Number of groups, not a group
   };
 
@@ -145,7 +146,23 @@ namespace Settings
   */
   inline float toShown(const Storage& storage, const int32_t scale)
   {
-    const float stored = (nullptr != storage.intValue) ? static_cast<float>(*storage.intValue) : *storage.floatValue;
+    //const float stored = (nullptr != storage.intValue) ? static_cast<float>(*storage.intValue) : *storage.floatValue;
+
+    float stored;
+
+    if (nullptr != storage.uintValue)
+    {
+      stored = static_cast<float>(*storage.uintValue);
+    }
+    else if (nullptr != storage.intValue)
+    {
+      stored = static_cast<float>(*storage.intValue);
+    }
+    else
+    {
+      stored = *storage.floatValue;
+    }
+
     return stored / static_cast<float>(scale);
   }
 

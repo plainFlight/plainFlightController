@@ -370,7 +370,11 @@ WifiConfig::handleSave()
   {
     const Settings::Row* const row = checkArg(i, &shown, reason, sizeof(reason));
 
-    if (nullptr != row->storage.intValue)
+    if (nullptr != row->storage.uintValue)
+    {
+      *row->storage.uintValue = Settings::toStoredUint(shown, row->scale);
+    }
+    else if (nullptr != row->storage.intValue)
     {
       *row->storage.intValue = Settings::toStoredInt(shown, row->scale);
     }
@@ -448,36 +452,6 @@ WifiConfig::sendNotSaved(const char* const reason)
   sendText(reason);
   sendText(NOT_SAVED_CLOSE);
   server.sendContent("", 0U);
-}
-
-
-/**
-* @brief    Decode the degrees pers second rates
-*/
-void
-WifiConfig::handleAutoLaunch()
-{
-  const uint32_t idleUpDuration = static_cast<uint32_t>((server.arg(ARG_AUTO_IDLE_UP_MS).toInt() * 1000));
-  const uint32_t throttleUpDuration = static_cast<uint32_t>((server.arg(ARG_AUTO_THROTTLE_MS).toInt() * 1000));
-  const uint32_t climbDuration = static_cast<uint32_t>((server.arg(ARG_AUTO_CLIMB_MS).toInt() * 1000));
-  const uint32_t climbAngle = static_cast<uint32_t>(server.arg(ARG_AUTO_CLIMB_ANGLE).toInt());
-  const uint32_t idleThrottle = static_cast<uint32_t>(server.arg(ARG_AUTO_IDLE_THROTTLE).toInt());
-  const uint32_t climbThrottle = static_cast<uint32_t>(server.arg(ARG_AUTO_CLIMB_THROTTLE).toInt());
-
-  Monitor::eventf(MonitorSource::CONFIGURATOR, 
-                    "Auto launch updated: :%lu :%lu :%lu :%lu :%lu :%lu", 
-                    idleUpDuration, throttleUpDuration, climbDuration, climbAngle, idleThrottle, climbThrottle);
-
-  m_webData->autoLaunch.idleUpDuration = idleUpDuration;
-  m_webData->autoLaunch.throttleUpDuration = throttleUpDuration;
-  m_webData->autoLaunch.climbDuration = climbDuration;
-  m_webData->autoLaunch.climbAngle = climbAngle * 100;
-  m_webData->autoLaunch.idleThrottle = idleThrottle;
-  m_webData->autoLaunch.climbThrottle = climbThrottle;
-
-  server.sendHeader(STR_LOCATION, STR_PAGE_MAIN);
-  server.send(303);
-  m_dataUpdated = true;
 }
 
 
