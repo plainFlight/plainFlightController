@@ -71,6 +71,8 @@ class WifiConfig : public Html
     //Pages
     static constexpr char STR_PAGE_ROOT[] = "/";
     static constexpr char STR_PAGE_MAIN[] = "/main";
+    //Images&Icons
+    static constexpr char STR_PAGE_FAVICON[] = "/favicon.ico";
     //Forms
     static constexpr char STR_FORM_SAVE[] = "/SAVE";
     //Shared files

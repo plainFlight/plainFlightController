@@ -121,7 +121,9 @@ WifiConfig::startWifiConfigurator()
   //Pages
   server.on(STR_PAGE_ROOT, HTTP_GET, [this](){handleRoot();});
   server.on(STR_PAGE_MAIN, HTTP_GET, [this](){sendMain();});
-  server.on("/favicon.ico", HTTP_GET, [this](){server.send(204);});
+  
+  //Images&Icons
+  server.on(STR_PAGE_FAVICON, HTTP_GET, [this](){server.send(204);});
   
   //Forms
   server.on(STR_FORM_SAVE, HTTP_POST, [this](){handleSave();});
