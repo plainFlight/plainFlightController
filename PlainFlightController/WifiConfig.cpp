@@ -29,7 +29,9 @@
 
 /**
 * @brief    Constructor.
-* @param    theData         Settings displayed and updated by the WiFi configurator.
+* @param    settings        Table of the settings displayed and updated by the WiFi configurator.
+* @param    settingsCount   Number of rows in the table.
+* @param    loadedDefault   One flag per row, set when the setting loaded its default at boot.
 * @param    boardName       Unique board name, used for the WiFi network name and the page header.
 * @param    batteryVoltage  Live battery voltage shown on the page.
 * @param    pitch           Live pitch angle shown on the page.
@@ -37,9 +39,11 @@
 * @param    yaw             Live yaw angle shown on the page.
 * @note     TODO - this can be done better in the hpp.
 */
-WifiConfig::WifiConfig(FileSystem::NonVolatileData * const theData, const char* const boardName, float* const batteryVoltage, float* const pitch, float* const roll, float* const yaw)
+WifiConfig::WifiConfig(const Settings::Row* const settings, const uint32_t settingsCount, const bool* const loadedDefault, const char* const boardName, float* const batteryVoltage, float* const pitch, float* const roll, float* const yaw)
 {
-  m_webData = theData;
+  m_settings = settings;
+  m_settingsCount = settingsCount;
+  m_loadedDefault = loadedDefault;
   m_boardName = boardName;
   m_batteryVoltage = batteryVoltage;
   m_pitch = pitch;
@@ -101,7 +105,7 @@ WifiConfig::startWifiConfigurator()
   WiFi.softAPConfig(m_localIP, m_gateway, m_subnet);
 
   char ssid[SSID_SIZE] = {0};
-  snprintf(ssid, sizeof(ssid), "%s%s", SSID_PREFIX, m_boardName);
+  (void)snprintf(ssid, sizeof(ssid), "%s%s", SSID_PREFIX, m_boardName);
   Monitor::eventf(MonitorSource::CONFIGURATOR, "Network name %s", ssid);
 
   if (!WiFi.softAP(ssid, PASSWORD))
@@ -118,15 +122,15 @@ WifiConfig::startWifiConfigurator()
   server.on(STR_PAGE_ROOT, HTTP_GET, [this](){handleRoot();});
   server.on(STR_PAGE_MAIN, HTTP_GET, [this](){sendMain();});
   
+  //Images&Icons
+  server.on(STR_PAGE_FAVICON, HTTP_GET, [this](){server.send(204);});
+  
   //Forms
-  server.on(STR_FORM_PITCH, HTTP_POST, [this](){handlePitchGains();});
-  server.on(STR_FORM_ROLL, HTTP_POST, [this](){handleRollGains();});
-  server.on(STR_FORM_YAW, HTTP_POST, [this](){handleYawGains();});
-  server.on(STR_FORM_RATES, HTTP_POST, [this](){handleDegreeRates();});
-  server.on(STR_FORM_ANGLE, HTTP_POST, [this](){handleMaxLevelAngles();});
-  server.on(STR_FORM_LEVEL_TRIMS, HTTP_POST, [this](){handleLevelTrims();});
-  server.on(STR_FORM_SERVO_TRIMS, HTTP_POST, [this](){handleServoTrims();});
-  server.on(STR_FORM_VOLT_TRIM, HTTP_POST, [this](){handleBatteryTrim();});
+  server.on(STR_FORM_SAVE, HTTP_POST, [this](){handleSave();});
+
+  //Shared files
+  server.on(STR_FILE_CSS, HTTP_GET, [this](){sendSharedFile(STR_TEXT_CSS, STYLE_CSS);});
+  server.on(STR_FILE_JS, HTTP_GET, [this](){sendSharedFile(STR_TEXT_JS, APP_JS);});
 
   //Captive portal detection
   server.on(STR_PORTAL_ROOT_1, HTTP_GET, [this](){handleRoot();});
@@ -173,33 +177,140 @@ WifiConfig::hasUpdatedData()
 
 /**
 * @brief    Send the main HTML page.
+* @note     The page is sent in pieces, so no buffer holds the whole page.
 */
 void
 WifiConfig::sendMain()
 {
-  const int32_t degreesPerSec = InternalConfig::MAX_RATE_DEGS_SECOND;
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, STR_TEXT_HTML, "");
 
-  const int32_t n = snprintf (m_html, HTML_DOC_BUFF_SIZE, INDEX_HTML, 
-                          InternalConfig::SOFTWARE_VERSION, m_boardName,
-                          m_webData->gains.pitch.p, m_webData->gains.pitch.i, (m_webData->gains.pitch.d/10), m_webData->gains.pitch.ff,
-                          m_webData->gains.roll.p, m_webData->gains.roll.i, (m_webData->gains.roll.d/10), m_webData->gains.roll.ff,
-                          m_webData->gains.yaw.p, m_webData->gains.yaw.i, (m_webData->gains.yaw.d/10), m_webData->gains.yaw.ff,
-                          (m_webData->rates.pitch/100), degreesPerSec, (m_webData->rates.roll/100), degreesPerSec, (m_webData->rates.yaw/100), degreesPerSec, 
-                          (m_webData->maxAngle.pitch/100), (m_webData->maxAngle.roll/100), 
-                          *m_pitch, *m_roll, *m_yaw, m_webData->levelTrim.pitch, m_webData->levelTrim.roll, m_webData->levelTrim.yaw,
-                          m_webData->servoTrim.servo1, m_webData->servoTrim.servo2, m_webData->servoTrim.servo3, m_webData->servoTrim.servo4,
-                          *m_batteryVoltage, m_webData->batteryScaler);
+  sendText(PAGE_HEAD);
+  sendText(InternalConfig::SOFTWARE_VERSION);
+  sendText(PAGE_BOARD);
+  sendText(m_boardName);
+  sendText(PAGE_WARNING);
+  sendNotice();
 
-  if (HTML_DOC_BUFF_SIZE < (n+1))
+  for (uint32_t group = 0U; group < static_cast<uint32_t>(Settings::Group::COUNT); group++)
+   {
+    sendGroup(static_cast<Settings::Group>(group));
+  }
+  sendText(PAGE_FOOTER);
+  server.sendContent("", 0U);    //An empty piece ends the page
+}
+
+
+/**
+* @brief    Send one piece of the page.
+* @param    text  Text to send.
+* @note     Empty text is not sent, as an empty piece would end the page.
+*/
+void
+WifiConfig::sendText(const char* const text)
+{
+  const size_t length = strlen(text);
+ 
+  if (0U < length)
   {
-    Serial.println("snprintf buff size error !");
+    server.sendContent(text, length);
+  }
+}
+
+
+/**
+* @brief    Send the notice listing the settings that loaded their default at boot, if there are any.
+*/
+void
+WifiConfig::sendNotice()
+{
+  bool anyListed = false;
+
+  for (uint32_t i = 0U; i < m_settingsCount; i++)
+  {
+    if (m_loadedDefault[i])
+    {
+      sendText(anyListed ? NOTICE_SEPARATOR : NOTICE_OPEN);
+      sendText(m_settings[i].key);
+      anyListed = true;
+    }
+  }
+
+  if (anyListed)
+  {
+    sendText(NOTICE_CLOSE);
+  }
+}
+
+
+/**
+* @brief    Send one group of settings as a form with its own Save button.
+* @param    group  The group to send.
+*/
+void
+WifiConfig::sendGroup(const Settings::Group group)
+{
+  const GroupInfo& info = GROUPS[static_cast<uint32_t>(group)];
+
+  sendText(GROUP_OPEN);
+  sendText(info.title);
+  sendText(GROUP_GRID);
+  sendText(info.live);
+
+  for (uint32_t i = 0U; i < m_settingsCount; i++)
+  {
+    if (group == m_settings[i].group)
+    {
+      sendRow(m_settings[i]);
+    }
+  }
+
+  sendText(GROUP_CLOSE);
+}
+
+
+/**
+* @brief    Send one setting, with its value, limits and step in the units shown on the page.
+* @param    row  The setting.
+*/
+void
+WifiConfig::sendRow(const Settings::Row& row)
+{
+  char html[ROW_BUFF_SIZE] = {0};
+  const int decimals = static_cast<int>(row.decimals);
+
+  const int32_t n = snprintf(html, sizeof(html), ROW,
+                             row.label, row.label, row.key,
+                             decimals, Settings::toShown(row.storage, row.scale),
+                             decimals, row.min,
+                             decimals, row.max,
+                             decimals, Settings::stepOf(row.decimals),
+                             row.label);
+
+  if ((n < 0) || (ROW_BUFF_SIZE < static_cast<uint32_t>(n + 1)))
+  {
+    Monitor::eventf(MonitorSource::CONFIGURATOR, "%s not shown, snprintf buff size error !", row.key);
   }
   else
   {
-    server.send(200, STR_TEXT_HTML, m_html);
+    server.sendContent(html, static_cast<size_t>(n));
   }
 }
-    
+
+
+/**
+* @brief    Send the CSS or JS shared by the page.
+* @param    contentType  MIME type of the file.
+* @param    content      The file.
+* @note     The browser may keep it for an hour, so it is not sent again with each page.
+*/
+void
+WifiConfig::sendSharedFile(const char* const contentType, const char* const content)
+{
+  server.sendHeader(STR_CACHE_CONTROL, STR_CACHE_ONE_HOUR);
+  server.send(200, contentType, content);
+}
+
 
 /**
 * @brief    Handle root.
@@ -220,7 +331,7 @@ WifiConfig::handleRoot()
 void
 WifiConfig::handleNotFound()
 {
-  Monitor::event(MonitorSource::CONFIGURATOR, "handle not found");
+  Monitor::eventf(MonitorSource::CONFIGURATOR, "handle not found: %s", server.uri().c_str());
 
   server.sendHeader(STR_LOCATION, STR_ESP_MAIN_URL, true);
   server.send(302, STR_TEXT_PLAIN, "");
@@ -228,80 +339,47 @@ WifiConfig::handleNotFound()
 
 
 /**
-* @brief    Common decoding method for all PIDF gains.
-* @param    Pointer to gains structure to populate.
+* @brief    Store the settings sent by one form.
+* @note     Only the settings sent are changed. Every value is checked before any is stored, so when one is
+*           an unknown key, not a number or out of range, nothing is stored and the reply says why.
 */
 void
-WifiConfig::updateGains(PIDF::Gains* const theGains)
+WifiConfig::handleSave()
 {
-  const uint32_t P = server.arg(ARG_P).toInt();
-  const uint32_t I = server.arg(ARG_I).toInt();
-  const uint32_t D = server.arg(ARG_D).toInt() * 10;
-  const uint32_t F = server.arg(ARG_F).toInt();
+  const int32_t argCount = server.args();
+  char reason[REASON_BUFF_SIZE] = {0};
+  float shown = 0.0f;
 
-  Monitor::eventf(MonitorSource::CONFIGURATOR, "Gains updated: P:%lu I:%lu D:%lu F:%lu", P, I, D, F);
+  if (0 == argCount)
+  {
+    (void)snprintf(reason, sizeof(reason), "no settings were sent.");
+    sendNotSaved(reason);
+    return;
+  }
 
-  theGains->p = P;
-  theGains->i = I;
-  theGains->d = D;
-  theGains->ff = F;
-}
+  for (int32_t i = 0; i < argCount; i++)
+  {
+    if (nullptr == checkArg(i, &shown, reason, sizeof(reason)))
+    {
+      sendNotSaved(reason);
+      return;
+    }
+  }
 
+  for (int32_t i = 0; i < argCount; i++)
+  {
+    const Settings::Row* const row = checkArg(i, &shown, reason, sizeof(reason));
 
-/**
-* @brief    Decode the pitch gains.
-*/
-void
-WifiConfig::handlePitchGains()
-{
-  updateGains(&m_webData->gains.pitch);
-  server.sendHeader(STR_LOCATION, STR_PAGE_MAIN);
-  server.send(303);
-  m_dataUpdated = true;
-}
-
-
-/**
-* @brief    Decode the roll gains.
-*/
-void
-WifiConfig::handleRollGains()
-{
-  updateGains(&m_webData->gains.roll);
-  server.sendHeader(STR_LOCATION, STR_PAGE_MAIN);
-  server.send(303);
-  m_dataUpdated = true;
-}
-
-
-/**
-* @brief    Decode the yaw gains.
-*/
-void
-WifiConfig::handleYawGains()
-{
-  updateGains(&m_webData->gains.yaw);
-  server.sendHeader(STR_LOCATION, STR_PAGE_MAIN);
-  server.send(303);
-  m_dataUpdated = true;
-}
-
-
-/**
-* @brief    Decode the degrees pers second rates
-*/
-void
-WifiConfig::handleDegreeRates()
-{
-  const uint32_t pitch = static_cast<uint32_t>(server.arg(ARG_PITCH).toInt() * 100);
-  const uint32_t roll = static_cast<uint32_t>(server.arg(ARG_ROLL).toInt() * 100);
-  const uint32_t yaw = static_cast<uint32_t>(server.arg(ARG_YAW).toInt() * 100);
-
-  Monitor::eventf(MonitorSource::CONFIGURATOR, "Degree rates updated: Pitch:%lu Roll:%lu Yaw:%lu", pitch, roll, yaw);
-
-  m_webData->rates.pitch = pitch;
-  m_webData->rates.roll = roll;
-  m_webData->rates.yaw = yaw;
+    if (nullptr != row->storage.intValue)
+    {
+      *row->storage.intValue = Settings::toStoredInt(shown, row->scale);
+    }
+    else
+    {
+      *row->storage.floatValue = Settings::toStoredFloat(shown, row->scale);
+    }
+    Monitor::eventf(MonitorSource::CONFIGURATOR, "%s updated: %.*f", row->key, static_cast<int>(row->decimals), shown);
+  }
 
   server.sendHeader(STR_LOCATION, STR_PAGE_MAIN);
   server.send(303);
@@ -310,87 +388,66 @@ WifiConfig::handleDegreeRates()
 
 
 /**
-* @brief    Decode the max angle trims
+* @brief    Check one value sent by a form.
+* @param    index       Index of the value among those sent.
+* @param    shown       Receives the value, in the units shown on the page, when it is valid.
+* @param    reason      Receives why the value is not valid.
+* @param    reasonSize  Size of the reason buffer.
+* @return   The setting the value is for, or nullptr when the value is not valid.
+* @note     The reason does not repeat the text sent, so the reply cannot carry markup from the request.
 */
-void
-WifiConfig::handleMaxLevelAngles()
+const Settings::Row*
+WifiConfig::checkArg(const int32_t index, float* const shown, char* const reason, const size_t reasonSize)
 {
-  const uint32_t pitch = static_cast<uint32_t>(server.arg(ARG_PITCH).toInt() * 100);
-  const uint32_t roll = static_cast<uint32_t>(server.arg(ARG_ROLL).toInt() * 100);
+  const String key = server.argName(index);
+  const Settings::Row* row = nullptr;
 
-  Monitor::eventf(MonitorSource::CONFIGURATOR, "Max level angles updated: Pitch:%lu Roll:%lu", pitch, roll);
+  for (uint32_t i = 0U; (i < m_settingsCount) && (nullptr == row); i++)
+  {
+    if (key.equals(m_settings[i].key))
+    {
+      row = &m_settings[i];
+    }
+  }
 
-  m_webData->maxAngle.pitch = pitch;
-  m_webData->maxAngle.roll = roll;
+  if (nullptr == row)
+  {
+    (void)snprintf(reason, reasonSize, "a setting sent is not known.");
+    return nullptr;
+  }
 
-  server.sendHeader(STR_LOCATION, STR_PAGE_MAIN);
-  server.send(303);
-  m_dataUpdated = true;
+  if (!Settings::parseValue(server.arg(index).c_str(), shown))
+  {
+    (void)snprintf(reason, reasonSize, "%s is not a number.", row->key);
+    return nullptr;
+  }
+
+  if (!Settings::isInRange(*shown, row->min, row->max))
+  {
+    const int decimals = static_cast<int>(row->decimals);
+    (void)snprintf(reason, reasonSize, "%s = %g is outside %.*f to %.*f.", row->key, static_cast<double>(*shown), decimals, row->min, decimals, row->max);
+    return nullptr;
+  }
+
+  return row;
 }
 
 
 /**
-* @brief    Decode the new level trims
+* @brief    Reply to a save that was refused.
+* @param    reason  Why it was refused.
 */
 void
-WifiConfig::handleLevelTrims()
+WifiConfig::sendNotSaved(const char* const reason)
 {
-  const float pitch = server.arg(ARG_PITCH).toFloat();
-  const float roll = server.arg(ARG_ROLL).toFloat();
-  const float yaw = server.arg(ARG_YAW).toFloat();
+  Monitor::eventf(MonitorSource::CONFIGURATOR, "Not saved: %s", reason);
 
-  Monitor::eventf(MonitorSource::CONFIGURATOR, "Level trims updated: Pitch:%.2f Roll:%.2f Yaw:%.2f", pitch, roll, yaw);
-
-  m_webData->levelTrim.pitch = pitch;
-  m_webData->levelTrim.roll = roll;
-  m_webData->levelTrim.yaw = yaw;     //Note: This is used to trim level when in prophang mode
-
-  server.sendHeader(STR_LOCATION, STR_PAGE_MAIN);
-  server.send(303);
-  m_dataUpdated = true;
-}
-
-
-/**
-* @brief    Decode the new servo trims
-*/
-void
-WifiConfig::handleServoTrims()
-{
-  const int32_t servo1 = server.arg(ARG_SERVO1).toInt();
-  const int32_t servo2 = server.arg(ARG_SERVO2).toInt();
-  const int32_t servo3 = server.arg(ARG_SERVO3).toInt();
-  const int32_t servo4 = server.arg(ARG_SERVO4).toInt();
-
-  Monitor::eventf(MonitorSource::CONFIGURATOR, "Servo trims updated: servo1:%ld servo2:%ld servo3:%ld servo4:%ld",
-                  servo1, servo2, servo3, servo4);
-
-  m_webData->servoTrim.servo1 = servo1;
-  m_webData->servoTrim.servo2 = servo2;
-  m_webData->servoTrim.servo3 = servo3;
-  m_webData->servoTrim.servo4 = servo4;
-
-  server.sendHeader(STR_LOCATION, STR_PAGE_MAIN);
-  server.send(303);
-  m_dataUpdated = true;
-}
-
-
-/**
-* @brief    Decode the new battery scaler
-*/
-void
-WifiConfig::handleBatteryTrim()
-{
-  const float voltCalibration = server.arg(ARG_VOLTS).toFloat();
-
-  Monitor::eventf(MonitorSource::CONFIGURATOR, "Voltage calibration updated: Cal:%.5f", voltCalibration);
-
-  m_webData->batteryScaler = voltCalibration;
-
-  server.sendHeader(STR_LOCATION, STR_PAGE_MAIN);
-  server.send(303);
-  m_dataUpdated = true;
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(400, STR_TEXT_HTML, "");
+  sendText(NOT_SAVED_OPEN);
+  sendText(reason);
+  sendText(NOT_SAVED_CLOSE);
+  server.sendContent("", 0U);
 }
 
 
