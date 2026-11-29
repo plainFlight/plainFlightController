@@ -18,28 +18,145 @@
 
 /**
 * @file   Html.hpp
-* @brief  This class contains the HTML code that is sent over WiFi to act as the configurator interface.
+* @brief  This class contains the HTML, CSS and JS that are sent over WiFi to act as the configurator interface.
+* @note   The page is sent in pieces: the fixed fragments here, and one row for each setting in the settings table.
 */
 
-/*
- * NOTE: The HTML, CSS and JS code in this file is used as a C printf() format string template.
- * Any literal % signs in the CSS must be escaped as %% to prevent them from being interpreted
- * as format specifiers.
- * Example: 50% must be written as 50%%.
- */
-
 #pragma once
+
+#include "Settings.hpp"
 
 class Html
 {
   protected:
-     static constexpr char INDEX_HTML[] PROGMEM = R"rawliteral(
-<!DOCTYPE html>
+    /**
+    * @brief  Title and live line of one group of settings.
+    */
+    struct GroupInfo
+    {
+      const char* title;
+      const char* live;     //Live values shown above the settings, updated by app.js, or empty
+    };
+
+    //One per Settings::Group, in the same order
+    static constexpr GroupInfo GROUPS[] = {
+      {"Pitch Gains", ""},
+      {"Roll Gains", ""},
+      {"Yaw Gains", ""},
+      {"Rates", ""},
+      {"Max Self Levelled Angles", ""},
+      {"Levelled Trims", R"rawliteral(
+              <p class="p1">
+                Current: 
+                pitch <span id="modelPitch">0.0</span>&deg;,
+                roll <span id="modelRoll">0.0</span>&deg;<br>
+                Prophang mode:
+                yaw <span id="modelYaw">0.0</span>&deg;
+              </p>)rawliteral"},
+      {"Servo Trims", ""},
+      {"Voltage Trim", R"rawliteral(
+              <p class="p1">
+              Calculated: <span id="batteryVolts">0.00</span> Volts<br>
+              </p>
+)rawliteral"},
+    };
+    static_assert((sizeof(GROUPS) / sizeof(GROUPS[0])) == static_cast<size_t>(Settings::Group::COUNT), "One GROUPS entry is needed for each Settings::Group");
+
+    //Page head and header. The firmware version and the board name are sent between the pieces
+    static constexpr char PAGE_HEAD[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <title>PlainFlightController Configurator</title>
-    <style>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <div class="page">
+      <h1>PlainFlight&#8203;Controller )rawliteral";
+
+    static constexpr char PAGE_BOARD[] PROGMEM = R"rawliteral(<br>Configurator</h1>
+      <p>Board )rawliteral";
+
+    static constexpr char PAGE_WARNING[] PROGMEM = R"rawliteral(</p>
+      <p class="warning">For Safety Remove Propellers.</p>
+)rawliteral";
+
+    //Notice of settings that loaded their default at boot. The keys are sent between the pieces, separated by NOTICE_SEPARATOR
+    static constexpr char NOTICE_OPEN[] PROGMEM = R"rawliteral(      <p class="notice">Missing or not valid in the settings file, so the default was loaded at boot: )rawliteral";
+    static constexpr char NOTICE_SEPARATOR[] PROGMEM = ", ";
+    static constexpr char NOTICE_CLOSE[] PROGMEM = R"rawliteral(</p>
+)rawliteral";
+
+    //One group of settings. The title, the live line and the rows are sent between the pieces
+    static constexpr char GROUP_OPEN[] PROGMEM = R"rawliteral(
+      <form action="/SAVE" method="POST">
+        <fieldset>
+          <legend>)rawliteral";
+
+    static constexpr char GROUP_GRID[] PROGMEM = R"rawliteral(</legend>
+          <div class="group">
+            <div class="gains-grid">)rawliteral";
+
+    static constexpr char GROUP_CLOSE[] PROGMEM = R"rawliteral(
+            </div>
+            <div class="btn-row">
+              <button type="button" class="action-btn reset-btn" disabled>&#x21BA;</button>
+              <button type="submit" class="action-btn save-btn" disabled>Save</button>
+            </div>
+          </div>
+        </fieldset>
+      </form>
+)rawliteral";
+
+    /**
+    * @brief  One setting, filled with snprintf(): label, label, key, value, min, max, step, label.
+    * @note   Each number is printed with the setting's decimal places, so its argument is a pair: decimals, value.
+    * @note   This is a printf() format string, so a literal % sign must be written as %%.
+    */
+    static constexpr char ROW[] PROGMEM = R"rawliteral(
+              <div class="gain-row">
+                <label>%s</label>
+                <div class="container">
+                  <div class="info"></div>
+                  <div class="quantity">
+                    <button type="button" class="minus" aria-label="Decrease %s">&minus;</button>
+                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="%s" value="%.*f" min="%.*f" max="%.*f" step="%.*f">
+                    <button type="button" class="plus" aria-label="Increase %s">&plus;</button>
+                  </div>
+                </div>
+              </div>)rawliteral";
+
+    static constexpr char PAGE_FOOTER[] PROGMEM = R"rawliteral(
+      <p class="footer">Copyright 2025 P.Cook (alias 'plainFlight')<br><br>
+        https://github.com/plainFlight 
+        plainFlightController is licensed under the GNU General Public License v3.0<br><br>
+        USE AT YOUR OWN RISK & LIABILITY</p>
+    </div>
+    <script src="/app.js"></script>
+  </body>
+</html>
+)rawliteral";
+
+    /**
+    * @brief  Reply to a save that was refused. The reason is sent between the pieces.
+    */
+    static constexpr char NOT_SAVED_OPEN[] PROGMEM = R"rawliteral(<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PlainFlightController Configurator</title>
+  </head>
+  <body>
+    <p>Not saved: )rawliteral";
+
+    static constexpr char NOT_SAVED_CLOSE[] PROGMEM = R"rawliteral(</p>
+    <p><a href="/main">Back to the configurator</a></p>
+  </body>
+</html>
+)rawliteral";
+
+    //Served as /style.css
+    static constexpr char STYLE_CSS[] PROGMEM = R"rawliteral(
       *, *::before, *::after {
         box-sizing: border-box;
         margin: 0;
@@ -117,6 +234,12 @@ class Html
         margin-bottom: 1rem;
       }
 
+      p.notice {
+        color: #b35900;
+        font-weight: bold;
+        margin-bottom: 1rem;
+      }
+
       p.footer {
         border: 4px solid powderblue;
         background-color: gray;
@@ -130,7 +253,7 @@ class Html
       }
 
       .page {
-        width: 100%%;
+        width: 100%;
         text-align: center;
         margin: 0 auto;
       }
@@ -217,7 +340,7 @@ class Html
         margin: 0;
       }
 
-      input[name="volts"] {
+      input[name="Batt Scale"] {
         width: 100px;
         min-width: 100px;
       }
@@ -241,9 +364,9 @@ class Html
 
       .info {
         position: absolute;
-        bottom: 100%%;
-        left: 50%%;
-        transform: translateX(-50%%) translateY(5px);
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%) translateY(5px);
         white-space: nowrap;
         margin-bottom: 12px;
         visibility: hidden;
@@ -312,498 +435,10 @@ class Html
         box-shadow: 0 5px 15px rgba(230, 126, 0, 0.3);
       }
 
-    </style>
-  </head>
-  <body>
-    <div class="page">
-      <h1>PlainFlight&#8203;Controller %s<br>Configurator</h1>
-      <p>Board %s</p>
-      <p class="warning">For Safety Remove Propellers.</p>
+)rawliteral";
 
-      <form action="/PITCH" method="POST">
-        <fieldset>
-          <legend>Pitch Gains</legend>
-          <div class="group">
-            <div class="gains-grid">
-              <div class="gain-row">
-                <label>P</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease P">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="P" value="%d" min="0" max="200">
-                    <button type="button" class="plus" aria-label="Increase P">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>I</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease I">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="I" value="%d" min="0" max="500">
-                    <button type="button" class="plus" aria-label="Increase I">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>D</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease D">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="D" value="%d" min="0" max="200">
-                    <button type="button" class="plus" aria-label="Increase D">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>F</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease F">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="F" value="%d" min="0" max="50">
-                    <button type="button" class="plus" aria-label="Increase F">&plus;</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="action-btn reset-btn" disabled>&#x21BA;</button>
-              <button type="submit" class="action-btn save-btn" disabled>Save</button>
-            </div>
-          </div>
-        </fieldset>
-      </form>
-
-      <form action="/ROLL" method="POST">
-        <fieldset>
-          <legend>Roll Gains</legend>
-          <div class="group">
-            <div class="gains-grid">
-              <div class="gain-row">
-                <label>P</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease P">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="P" value="%d" min="0" max="200">
-                    <button type="button" class="plus" aria-label="Increase P">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>I</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease I">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="I" value="%d" min="0" max="500">
-                    <button type="button" class="plus" aria-label="Increase I">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>D</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease D">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="D" value="%d" min="0" max="200">
-                    <button type="button" class="plus" aria-label="Increase D">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>F</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease F">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="F" value="%d" min="0" max="50">
-                    <button type="button" class="plus" aria-label="Increase F">&plus;</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="action-btn reset-btn" disabled>&#x21BA;</button>
-              <button type="submit" class="action-btn save-btn" disabled>Save</button>
-            </div>
-          </div>
-        </fieldset>
-      </form>
-
-      <form action="/YAW" method="POST">
-        <fieldset>
-          <legend>Yaw Gains</legend>
-          <div class="group">
-            <div class="gains-grid">
-              <div class="gain-row">
-                <label>P</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease P">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="P" value="%d" min="0" max="200">
-                    <button type="button" class="plus" aria-label="Increase P">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>I</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease I">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="I" value="%d" min="0" max="500">
-                    <button type="button" class="plus" aria-label="Increase I">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>D</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease D">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="D" value="%d" min="0" max="200">
-                    <button type="button" class="plus" aria-label="Increase D">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>F</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease F">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="F" value="%d" min="0" max="50">
-                    <button type="button" class="plus" aria-label="Increase F">&plus;</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="action-btn reset-btn" disabled>&#x21BA;</button>
-              <button type="submit" class="action-btn save-btn" disabled>Save</button>
-            </div>
-          </div>
-        </fieldset>
-      </form>
-
-      <form action="/RATES" method="POST">
-        <fieldset>
-          <legend>Rates</legend>
-          <div class="group">
-            <div class="gains-grid">
-              <div class="gain-row">
-                <label>Pitch (deg/s)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Pitch">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="pitch" value="%d" min="0" max="%d">
-                    <button type="button" class="plus" aria-label="Increase Pitch">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Roll (deg/s)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Roll">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="roll" value="%d" min="0" max="%d">
-                    <button type="button" class="plus" aria-label="Increase Roll">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Yaw (deg/s)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Yaw">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="yaw" value="%d" min="0" max="%d">
-                    <button type="button" class="plus" aria-label="Increase Yaw">&plus;</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="action-btn reset-btn" disabled>&#x21BA;</button>
-              <button type="submit" class="action-btn save-btn" disabled>Save</button>
-            </div>
-          </div>
-        </fieldset>
-      </form>
-
-      <form action="/ANGLE" method="POST">
-        <fieldset>
-          <legend>Max Self Levelled Angles</legend>
-          <div class="group">
-            <div class="gains-grid">
-              <div class="gain-row">
-                <label>Pitch (degrees)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Pitch">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="pitch" value="%d" min="0" max="90">
-                    <button type="button" class="plus" aria-label="Increase Pitch">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Roll (degrees)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Roll">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="roll" value="%d" min="0" max="90">
-                    <button type="button" class="plus" aria-label="Increase Roll">&plus;</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="action-btn reset-btn" disabled>&#x21BA;</button>
-              <button type="submit" class="action-btn save-btn" disabled>Save</button>
-            </div>
-          </div>
-        </fieldset>
-      </form>
-
-      <form action="/LEVEL_TRIMS" method="POST">
-        <fieldset>
-          <legend>Levelled Trims</legend>
-          <div class="group">
-            <div class="gains-grid">
-              <p class="p1">
-                Current: 
-                pitch <span id="modelPitch">%.1f</span>&deg;,
-                roll <span id="modelRoll">%.1f</span>&deg;<br>
-                Prophang mode:
-                yaw <span id="modelYaw">%.1f</span>&deg;
-              </p>
-              <div class="gain-row">
-                <label>Pitch (degrees)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Pitch">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="pitch" value="%.1f" min="-25.0" max="25.0" step="0.1">
-                    <button type="button" class="plus" aria-label="Increase Pitch">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Roll (degrees)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Roll">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="roll" value="%.1f" min="-25.0" max="25.0" step="0.1">
-                    <button type="button" class="plus" aria-label="Increase Roll">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Yaw (degrees)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Yaw">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="yaw" value="%.1f" min="-25.0" max="25.0" step="0.1">
-                    <button type="button" class="plus" aria-label="Increase Yaw">&plus;</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="action-btn reset-btn" disabled>&#x21BA;</button>
-              <button type="submit" class="action-btn save-btn" disabled>Save</button>
-            </div>
-          </div>
-        </fieldset>
-      </form>
-
-      <form action="/SERVO_TRIMS" method="POST">
-        <fieldset>
-          <legend>Servo Trims</legend>
-          <div class="group">
-            <div class="gains-grid">
-              <div class="gain-row">
-                <label>Servo 1</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Servo 1">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="Servo1" value="%d" min="-200" max="200">
-                    <button type="button" class="plus" aria-label="Increase Servo 1">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Servo 2</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Servo 2">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="Servo2" value="%d" min="-200" max="200">
-                    <button type="button" class="plus" aria-label="Increase Servo 2">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Servo 3</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Servo 3">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="Servo3" value="%d" min="-200" max="200">
-                    <button type="button" class="plus" aria-label="Increase Servo 3">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Servo 4</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Servo 4">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="Servo4" value="%d" min="-200" max="200">
-                    <button type="button" class="plus" aria-label="Increase Servo 4">&plus;</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="action-btn reset-btn" disabled>&#x21BA;</button>
-              <button type="submit" class="action-btn save-btn" disabled>Save</button>
-            </div>
-          </div>
-        </fieldset>
-      </form>
-
-      <form action="/VOLT_TRIM" method="POST">
-        <fieldset>
-          <legend>Voltage Trim</legend>
-          <div class="group">
-            <div class="gains-grid">
-              <p class="p1">
-              Calculated: <span id="batteryVolts">%.2f</span> Volts<br>
-              </p>
-
-              <div class="gain-row">
-                <label>Scaler</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Voltage Scaler">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="volts" value="%.5f" min="0.0" max="0.05" step="0.00001">
-                    <button type="button" class="plus" aria-label="Increase Voltage Scaler">&plus;</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="action-btn reset-btn" disabled>&#x21BA;</button>
-              <button type="submit" class="action-btn save-btn" disabled>Save</button>
-            </div>
-          </div>
-        </fieldset>
-      </form>
-
-      <form action="/AUTO_LAUNCH" method="POST">
-        <fieldset>
-          <legend>Auto Launch</legend>
-          <div class="group">
-            <div class="gains-grid">
-              <div class="gain-row">
-                <label>Idle Up (s)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Time">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="IdleUpTime" value="%d" min="1" max="10">
-                    <button type="button" class="plus" aria-label="Increase Time">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Throttle Up (s)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Time">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="ThrottleUpTime" value="%d" min="1" max="10">
-                    <button type="button" class="plus" aria-label="Increase Time">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Climb (s)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Time">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="ClimbTime" value="%d" min="1" max="10">
-                    <button type="button" class="plus" aria-label="Increase Time">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Climb Angle (deg)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease Angle">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="ClimbAngle" value="%d" min="1" max="45">
-                    <button type="button" class="plus" aria-label="Increase Angle">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Idle Up Throttle (%%)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease %%">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="IdleThrottle" value="%d" min="0" max="10">
-                    <button type="button" class="plus" aria-label="Increase %%">&plus;</button>
-                  </div>
-                </div>
-              </div>
-              <div class="gain-row">
-                <label>Climb Throttle (%%)</label>
-                <div class="container">
-                  <div class="info"></div>
-                  <div class="quantity">
-                    <button type="button" class="minus" aria-label="Decrease %%">&minus;</button>
-                    <input class="input-box" type="number" inputmode="decimal" lang="en" name="ClimbThrottle" value="%d" min="1" max="100">
-                    <button type="button" class="plus" aria-label="Increase %%">&plus;</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="action-btn reset-btn" disabled>&#x21BA;</button>
-              <button type="submit" class="action-btn save-btn" disabled>Save</button>
-            </div>
-          </div>
-        </fieldset>
-      </form>
-
-      <p class="footer">Copyright 2025 P.Cook (alias 'plainFlight')<br><br>
-        https://github.com/plainFlight 
-        plainFlightController is licensed under the GNU General Public License v3.0<br><br>
-        USE AT YOUR OWN RISK & LIABILITY</p>
-    </div>
-    <script>
+    //Served as /app.js
+    static constexpr char APP_JS[] PROGMEM = R"rawliteral(
       document.querySelectorAll("fieldset").forEach(initFieldset);
       let audioCtx = null;
 
@@ -1067,7 +702,5 @@ class Html
 
     updateModelAttitude();
     setInterval(updateModelAttitude, 500);
-    </script>
-  </body>
-</html>)rawliteral";
+)rawliteral";
 };

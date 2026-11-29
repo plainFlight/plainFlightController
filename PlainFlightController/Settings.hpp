@@ -28,6 +28,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstddef>
+#include <cstdlib>
 
 namespace Settings
 {
@@ -38,6 +39,22 @@ namespace Settings
   *         A file with no "Schema" key is schema 0, which has the same keys and units as schema 1.
   */
   static constexpr uint32_t SCHEMA = 1U;
+
+  /**
+  * @brief  The groups of settings, each shown on the web page as one fieldset with its own Save button.
+  */
+  enum class Group : uint32_t
+  {
+    PITCH = 0U,
+    ROLL,
+    YAW,
+    RATES,
+    MAX_ANGLES,
+    LEVEL_TRIMS,
+    SERVO_TRIMS,
+    BATTERY,
+    COUNT     //Number of groups, not a group
+  };
 
   /**
   * @brief  Where a setting is stored: a whole number or a decimal. Exactly one of the pointers is set.
@@ -74,11 +91,14 @@ namespace Settings
   */
   struct Row
   {
-    const char* key;      //Key in the settings file
+    const char* key;      //Key in the settings file, and the name of its field on the web page
+    const char* label;    //Text shown next to the field on the web page
+    Group group;
     Storage storage;
     float defaultValue;
     float min;
     float max;
+    int32_t decimals;     //Decimal places shown on the web page. The step of the + and - buttons is 1 in the last place
     int32_t scale;
   };
 
@@ -115,6 +135,53 @@ namespace Settings
   inline float toStoredFloat(const float shown, const int32_t scale)
   {
     return shown * static_cast<float>(scale);
+  }
+
+  /**
+  * @brief  Converts a stored value to the units shown on the web page.
+  * @param  storage  Where the value is stored.
+  * @param  scale    Multiplier from shown units to stored units.
+  * @return Shown value, stored / scale.
+  */
+  inline float toShown(const Storage& storage, const int32_t scale)
+  {
+    const float stored = (nullptr != storage.intValue) ? static_cast<float>(*storage.intValue) : *storage.floatValue;
+    return stored / static_cast<float>(scale);
+  }
+
+  /**
+  * @brief  The step of the + and - buttons on the web page, 1 in the last decimal place shown.
+  * @param  decimals  Decimal places shown.
+  * @return 1 for 0 decimals, 0.1 for 1 decimal and so on.
+  */
+  inline float stepOf(const int32_t decimals)
+  {
+    float step = 1.0f;
+    for (int32_t i = 0; i < decimals; i++)
+    {
+      step /= 10.0f;
+    }
+    return step;
+  }
+
+  /**
+  * @brief  Reads a number sent from the web page.
+  * @param  text   Text received.
+  * @param  value  Receives the number when the text is valid. Unchanged otherwise.
+  * @return true when the whole text is a finite number, false otherwise.
+  * @note   strtof() accepts "nan" and "inf", so a result that is not finite is treated as text that is not a number.
+  */
+  inline bool parseValue(const char* const text, float* const value)
+  {
+    char* end = nullptr;
+    const float parsed = std::strtof(text, &end);
+    const bool ok = (end != text) && ('\0' == *end) && std::isfinite(parsed);
+
+    if (ok)
+    {
+      *value = parsed;
+    }
+    return ok;
   }
 
   /**

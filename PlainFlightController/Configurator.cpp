@@ -168,10 +168,11 @@ Configurator::readConfig()
       }
 
       //decode file data
-      for (const Settings::Row& row : m_settings)
+      for (uint32_t i = 0U; i < SETTINGS_COUNT; i++)
       {
-        if (readSetting(row, constDoc[row.key]))
+        if (readSetting(m_settings[i], constDoc[m_settings[i].key]))
         {
+          m_loadedDefault[i] = true;
           rewrite = true;
         }
       }
@@ -262,6 +263,8 @@ Configurator::applyDefault(const Settings::Row& row)
 bool
 Configurator::readSetting(const Settings::Row& row, JsonVariantConst fileValue)
 {
+  const int decimals = static_cast<int>(row.decimals);
+  
   if (nullptr != row.storage.uintValue)
   {
     if (!fileValue.is<uint32_t>())
@@ -290,7 +293,8 @@ Configurator::readSetting(const Settings::Row& row, JsonVariantConst fileValue)
     if (!fileValue.is<int32_t>())
     {
       applyDefault(row);
-      Monitor::eventf(MonitorSource::CONFIGURATOR, "%s missing or not a whole number, default %ld loaded", row.key, *row.storage.intValue);
+      Monitor::eventf(MonitorSource::CONFIGURATOR, "%s missing or not a whole number, default %.*f loaded",
+                      row.key, decimals, row.defaultValue);
       return true;
     }
 
@@ -305,7 +309,8 @@ Configurator::readSetting(const Settings::Row& row, JsonVariantConst fileValue)
     }
 
     applyDefault(row);
-    Monitor::eventf(MonitorSource::CONFIGURATOR, "%s = %ld is outside %ld to %ld, default %ld loaded", row.key, value, min, max, *row.storage.intValue);
+    Monitor::eventf(MonitorSource::CONFIGURATOR, "%s = %g is outside %.*f to %.*f, default %.*f loaded",
+                    row.key, static_cast<double>(value) / row.scale, decimals, row.min, decimals, row.max, decimals, row.defaultValue);
     return true;
   }
   else
@@ -313,7 +318,8 @@ Configurator::readSetting(const Settings::Row& row, JsonVariantConst fileValue)
     if (!fileValue.is<float>() || !std::isfinite(fileValue.as<float>()))
     {
       applyDefault(row);
-      Monitor::eventf(MonitorSource::CONFIGURATOR, "%s missing or not a finite number, default %.5f loaded", row.key, *row.storage.floatValue);
+      Monitor::eventf(MonitorSource::CONFIGURATOR, "%s missing or not a finite number, default %.*f loaded",
+                      row.key, decimals, row.defaultValue);
       return true;
     }
 
@@ -328,7 +334,8 @@ Configurator::readSetting(const Settings::Row& row, JsonVariantConst fileValue)
     }
 
     applyDefault(row);
-    Monitor::eventf(MonitorSource::CONFIGURATOR, "%s = %.5f is outside %.5f to %.5f, default %.5f loaded", row.key, value, min, max, *row.storage.floatValue);
+    Monitor::eventf(MonitorSource::CONFIGURATOR, "%s = %g is outside %.*f to %.*f, default %.*f loaded",
+                    row.key, static_cast<double>(value) / row.scale, decimals, row.min, decimals, row.max, decimals, row.defaultValue);
     return true;
   }
 }
