@@ -137,6 +137,6 @@ namespace Settings
     const unsigned int mac4 = static_cast<unsigned int>((factoryMac >> 32) & 0xFFU);
     const unsigned int mac5 = static_cast<unsigned int>((factoryMac >> 40) & 0xFFU);
 
-    snprintf(name, size, "%s-%02X%02X%02X", shortName, mac3, mac4, mac5);
+    (void)snprintf(name, size, "%s-%02X%02X%02X", shortName, mac3, mac4, mac5);
   }
 }
