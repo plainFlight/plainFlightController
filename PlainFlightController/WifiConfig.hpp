@@ -27,7 +27,7 @@
 #include <WebServer.h>
 #include <DNSServer.h>
 #include "Html.hpp"
-#include "FileSystem.hpp"
+#include "Settings.hpp"
 #include "Config.hpp"
 
 
@@ -39,7 +39,7 @@
 class WifiConfig : public Html
 {
   public:
-    WifiConfig(FileSystem::NonVolatileData* const theData, const char* const boardName, float* const batteryVoltage, float* const pitch, float* const roll, float* const yaw);
+    WifiConfig(const Settings::Row* const settings, const uint32_t settingsCount, const bool* const loadedDefault, const char* const boardName, float* const batteryVoltage, float* const pitch, float* const roll, float* const yaw);
     void doWiFiStateMachine();
     bool startWifiConfigurator();
     void stopWifiConfigurator();
@@ -60,8 +60,8 @@ class WifiConfig : public Html
     static constexpr char SSID_PREFIX[] = "PlainFlight-";
     static constexpr uint32_t SSID_SIZE = 33U;    //32 characters at most, and the terminator
     static constexpr char PASSWORD[] = "12345678";
-    static constexpr uint32_t HTML_VARIABLES_SIZE = 200U;
-    static constexpr uint32_t HTML_DOC_BUFF_SIZE = sizeof(INDEX_HTML) + HTML_VARIABLES_SIZE;
+    static constexpr uint32_t ROW_BUFF_SIZE = 700U;      //One setting on the web page, see Html::ROW
+    static constexpr uint32_t REASON_BUFF_SIZE = 96U;    //Why a save was refused
     //Captive portal strings
     static constexpr char STR_PORTAL_ROOT_1[] = "/generate_204";
     static constexpr char STR_PORTAL_ROOT_2[] = "/hotspot-detect.html";
@@ -72,58 +72,45 @@ class WifiConfig : public Html
     static constexpr char STR_PAGE_ROOT[] = "/";
     static constexpr char STR_PAGE_MAIN[] = "/main";
     //Forms
-    static constexpr char STR_FORM_PITCH[] = "/PITCH";
-    static constexpr char STR_FORM_ROLL[] = "/ROLL";
-    static constexpr char STR_FORM_YAW[] = "/YAW";
-    static constexpr char STR_FORM_RATES[] = "/RATES";
-    static constexpr char STR_FORM_ANGLE[] = "/ANGLE";
-    static constexpr char STR_FORM_LEVEL_TRIMS[] = "/LEVEL_TRIMS";
-    static constexpr char STR_FORM_SERVO_TRIMS[] = "/SERVO_TRIMS";
-    static constexpr char STR_FORM_VOLT_TRIM[] = "/VOLT_TRIM";
+    static constexpr char STR_FORM_SAVE[] = "/SAVE";
+    //Shared files
+    static constexpr char STR_FILE_CSS[] = "/style.css";
+    static constexpr char STR_FILE_JS[] = "/app.js";
     //Handle live updates
     static constexpr char STR_LIVE_UPDATE_MODEL[] = "/MODEL";
     //Strings
     static constexpr char STR_TEXT_PLAIN[] = "text/plain";
     static constexpr char STR_TEXT_HTML[] = "text/html";
+    static constexpr char STR_TEXT_CSS[] = "text/css";
+    static constexpr char STR_TEXT_JS[] = "text/javascript";
     static constexpr char STR_APP_JSON[] = "application/json";
     static constexpr char STR_LOCATION[] = "Location";
+    static constexpr char STR_CACHE_CONTROL[] = "Cache-Control";
+    static constexpr char STR_CACHE_ONE_HOUR[] = "max-age=3600";
     static constexpr char STR_ESP_MAIN_URL[] = "http://192.168.4.1/main";
-    //Received argument strings
-    static constexpr char ARG_P[] = "P";
-    static constexpr char ARG_I[] = "I";
-    static constexpr char ARG_D[] = "D";
-    static constexpr char ARG_F[] = "F";
-    static constexpr char ARG_VOLTS[] = "volts";
-    static constexpr char ARG_PITCH[] = "pitch";
-    static constexpr char ARG_ROLL[] = "roll";
-    static constexpr char ARG_YAW[] = "yaw";
-    static constexpr char ARG_SERVO1[] = "Servo1";
-    static constexpr char ARG_SERVO2[] = "Servo2";
-    static constexpr char ARG_SERVO3[] = "Servo3";
-    static constexpr char ARG_SERVO4[] = "Servo4";
 
     //Methods
-    void updateGains(PIDF::Gains* const theGains);
     void sendMain();
+    void sendText(const char* const text);
+    void sendNotice();
+    void sendGroup(const Settings::Group group);
+    void sendRow(const Settings::Row& row);
+    void sendSharedFile(const char* const contentType, const char* const content);
     void handleRoot();
     void handleNotFound();
     //Forms methods
-    void handlePitchGains();
-    void handleRollGains();
-    void handleYawGains();
-    void handleDegreeRates();
-    void handleMaxLevelAngles();
-    void handleLevelTrims();
-    void handleServoTrims();
-    void handleBatteryTrim();
+    void handleSave();
+    const Settings::Row* checkArg(const int32_t index, float* const shown, char* const reason, const size_t reasonSize);
+    void sendNotSaved(const char* const reason);
     //Methods for handling live updates
     void handleModelUpdates();
 
     //Variables
-    FileSystem::NonVolatileData* m_webData;
+    const Settings::Row* m_settings;
+    uint32_t m_settingsCount;
+    const bool* m_loadedDefault;
     const char* m_boardName;
     WifiState m_state = WifiState::START;
-    char m_html[HTML_DOC_BUFF_SIZE] = {0};
     bool m_dataUpdated = false;
     float* m_batteryVoltage;
     float* m_pitch;
