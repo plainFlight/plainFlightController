@@ -1,5 +1,5 @@
 /* 
-* Copyright (c) 2025 P.Cook (alias 'plainFlight')
+* Copyright (c) 2025, 2026 P.Cook (alias 'plainFlight')
 *
 * This file is part of the PlainFlightController distribution (https://github.com/plainFlight/plainFlightController).
 * 
@@ -19,7 +19,7 @@
 /**
 * @file   Html.hpp
 * @brief  This class contains the HTML, CSS and JS that are sent over WiFi to act as the configurator interface.
-* @note   The page is sent in pieces: the fixed fragments here, and one row for each setting in the settings table.
+* @note   Each page is sent in pieces: the fixed fragments here, and one row for each setting in the settings table.
 */
 
 #pragma once
@@ -30,22 +30,51 @@ class Html
 {
   protected:
     /**
-    * @brief  Title and live line of one group of settings.
+    * @brief  The pages of the configurator, each with its own address and a button in the nav bar.
+    */
+    enum class Page : uint32_t
+    {
+      TUNING = 0U,
+      CALIBRATION,
+      STATUS,
+      COUNT     //Number of pages, not a page
+    };
+
+    /**
+    * @brief  Address and nav bar text of one page.
+    */
+    struct PageInfo
+    {
+      const char* path;
+      const char* title;
+    };
+
+    //One per Page, in the same order. The nav bar shows the pages in this order
+    static constexpr PageInfo PAGES[] = {
+      {"/tuning", "Tuning"},
+      {"/calibration", "Calibration"},
+      {"/status", "Status"},
+    };
+    static_assert((sizeof(PAGES) / sizeof(PAGES[0])) == static_cast<size_t>(Page::COUNT), "One PAGES entry is needed for each Page");
+
+    /**
+    * @brief  Title, page and live line of one group of settings.
     */
     struct GroupInfo
     {
       const char* title;
+      Page page;
       const char* live;     //Live values shown above the settings, updated by app.js, or empty
     };
 
-    //One per Settings::Group, in the same order
+    //One per Settings::Group, in the same order. A page shows its groups in this order
     static constexpr GroupInfo GROUPS[] = {
-      {"Pitch Gains", ""},
-      {"Roll Gains", ""},
-      {"Yaw Gains", ""},
-      {"Rates", ""},
-      {"Max Self Levelled Angles", ""},
-      {"Levelled Trims", R"rawliteral(
+      {"Pitch Gains", Page::TUNING, ""},
+      {"Roll Gains", Page::TUNING, ""},
+      {"Yaw Gains", Page::TUNING, ""},
+      {"Rates", Page::TUNING, ""},
+      {"Max Self Levelled Angles", Page::TUNING, ""},
+      {"Levelled Trims", Page::CALIBRATION, R"rawliteral(
               <p class="p1">
                 Current: 
                 pitch <span id="modelPitch">0.0</span>&deg;,
@@ -53,8 +82,8 @@ class Html
                 Prophang mode:
                 yaw <span id="modelYaw">0.0</span>&deg;
               </p>)rawliteral"},
-      {"Servo Trims", ""},
-      {"Voltage Trim", R"rawliteral(
+      {"Servo Trims", Page::CALIBRATION, ""},
+      {"Voltage Trim", Page::CALIBRATION, R"rawliteral(
               <p class="p1">
                 Calculated: <span id="batteryVolts">0.00</span> Volts<br>
               </p>)rawliteral"},
@@ -62,13 +91,13 @@ class Html
     };
     static_assert((sizeof(GROUPS) / sizeof(GROUPS[0])) == static_cast<size_t>(Settings::Group::COUNT), "One GROUPS entry is needed for each Settings::Group");
 
-    //Page head and header. The firmware version and the board name are sent between the pieces
+    //Page head and header. The firmware version and the board name are sent between the pieces, then the nav bar
     static constexpr char PAGE_HEAD[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <title>PlainFlightController Configurator</title>
-    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/style.css?b=)rawliteral" __DATE__ " " __TIME__ R"rawliteral(">
   </head>
   <body>
     <div class="page">
@@ -77,7 +106,19 @@ class Html
     static constexpr char PAGE_BOARD[] PROGMEM = R"rawliteral(<br>Configurator</h1>
       <p>Board )rawliteral";
 
-    static constexpr char PAGE_WARNING[] PROGMEM = R"rawliteral(</p>
+    static constexpr char NAV_OPEN[] PROGMEM = R"rawliteral(</p>
+      <nav class="nav">)rawliteral";
+
+    /**
+    * @brief  One nav bar button, filled with snprintf(): class of the current page or empty, path, title.
+    */
+    static constexpr char NAV_LINK[] PROGMEM = R"rawliteral(
+        <a class="nav-btn%s" href="%s">%s</a>)rawliteral";
+
+    static constexpr char NAV_CURRENT[] PROGMEM = " current";
+
+    static constexpr char PAGE_WARNING[] PROGMEM = R"rawliteral(
+      </nav>
       <p class="warning">For Safety Remove Propellers.</p>
 )rawliteral";
 
@@ -126,19 +167,54 @@ class Html
                 </div>
               </div>)rawliteral";
 
+    //Fixed values on the Status page. The rows are sent between STATUS_OPEN and STATUS_LIVE
+    static constexpr char STATUS_OPEN[] PROGMEM = R"rawliteral(
+      <fieldset>
+        <legend>Board</legend>
+        <div class="group">
+          <table class="status">)rawliteral";
+
+    /**
+    * @brief  One fixed value on the Status page, filled with snprintf(): label, value.
+    */
+    static constexpr char STATUS_ROW[] PROGMEM = R"rawliteral(
+            <tr><th>%s</th><td>%s</td></tr>)rawliteral";
+
+    //Live values on the Status page, updated by app.js. It adds one bar per receiver channel to rcBars
+    static constexpr char STATUS_LIVE[] PROGMEM = R"rawliteral(
+          </table>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Live</legend>
+        <div class="group">
+          <table class="status">
+            <tr><th>Free heap</th><td><span id="freeHeap">0</span> bytes</td></tr>
+            <tr><th>Battery</th><td><span id="batteryVolts">0.00</span> Volts</td></tr>
+          </table>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Receiver Channels</legend>
+        <div class="group">
+          <div id="rcBars" class="rc-bars"></div>
+        </div>
+      </fieldset>
+)rawliteral";
+
     static constexpr char PAGE_FOOTER[] PROGMEM = R"rawliteral(
-      <p class="footer">Copyright 2025 P.Cook (alias 'plainFlight')<br><br>
+      <p class="footer">Copyright 2025, 2026 P.Cook (alias 'plainFlight')<br><br>
         https://github.com/plainFlight 
         plainFlightController is licensed under the GNU General Public License v3.0<br><br>
         USE AT YOUR OWN RISK & LIABILITY</p>
     </div>
-    <script src="/app.js"></script>
+    <script src="/app.js?b=)rawliteral" __DATE__ " " __TIME__ R"rawliteral("></script>
   </body>
 </html>
 )rawliteral";
 
     /**
-    * @brief  Reply to a save that was refused. The reason is sent between the pieces.
+    * @brief  Reply to a save that was refused. The reason, then the path of the page to go back to, are sent between the pieces.
     */
     static constexpr char NOT_SAVED_OPEN[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html lang="en">
@@ -149,8 +225,10 @@ class Html
   <body>
     <p>Not saved: )rawliteral";
 
-    static constexpr char NOT_SAVED_CLOSE[] PROGMEM = R"rawliteral(</p>
-    <p><a href="/main">Back to the configurator</a></p>
+    static constexpr char NOT_SAVED_LINK[] PROGMEM = R"rawliteral(</p>
+    <p><a href=")rawliteral";
+
+    static constexpr char NOT_SAVED_CLOSE[] PROGMEM = R"rawliteral(">Back to the configurator</a></p>
   </body>
 </html>
 )rawliteral";
@@ -238,6 +316,95 @@ class Html
         color: #b35900;
         font-weight: bold;
         margin-bottom: 1rem;
+      }
+
+      .nav {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        width: 90vw;
+        margin: 0.75rem auto 1rem;
+      }
+
+      .nav-btn {
+        flex: 1;
+        max-width: 200px;
+        padding: 12px 0;
+        border-radius: 5px;
+        background-color: #bbb;
+        color: #fff;
+        font-weight: bold;
+        text-decoration: none;
+        box-shadow: 0 5px 10px rgba(0, 0, 0, 0.1);
+      }
+
+      .nav-btn.current {
+        background-color: #007bff;
+      }
+
+      table.status {
+        margin: 1rem auto 0;
+        border-collapse: collapse;
+        text-align: left;
+      }
+
+      table.status th,
+      table.status td {
+        padding: 6px 12px;
+      }
+
+      table.status th {
+        color: #333;
+      }
+
+      .rc-bars {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 1rem;
+        width: 70vw;
+      }
+
+      .rc-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .rc-ch,
+      .rc-val {
+        width: 3em;
+        flex-shrink: 0;
+        font-size: 14px;
+        color: #333;
+      }
+
+      .rc-bar {
+        position: relative;
+        flex: 1;
+        height: 14px;
+        background-color: #fff;
+        border-radius: 3px;
+        overflow: hidden;
+      }
+
+      .rc-bar::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 0;
+        bottom: 0;
+        width: 1px;
+        background-color: #999;
+      }
+
+      .rc-fill {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: 0;
+        background-color: #007bff;
       }
 
       p.footer {
@@ -439,8 +606,9 @@ class Html
 
     //Served as /app.js
     static constexpr char APP_JS[] PROGMEM = R"rawliteral(
-      document.querySelectorAll("fieldset").forEach(initFieldset);
+      document.querySelectorAll("form fieldset").forEach(initFieldset);
       let audioCtx = null;
+      let submitting = false;
 
       function playClick() {
         if (!audioCtx)
@@ -499,6 +667,7 @@ class Html
           }
 
           playClick();
+          submitting = true;
           sessionStorage.setItem("scrollY", window.scrollY);
 
           fieldset.querySelectorAll(".input-box").forEach((i) => {
@@ -546,11 +715,13 @@ class Html
             );
           }
 
+          // A number with at most as many decimal places as the step, e.g. -12.5 when the step is 0.1
+          const pattern = (decimals > 0) ? new RegExp(`^-?\\d+(\\.\\d{1,${decimals}})?$`) : /^-?\d+$/;
+
           function validate() {
-            input.value = input.value.replace(/(?!^)-/g, "");
-            const val = parseFloat(input.value.replace(',', '.'));
-            const isInvalid = isNaN(val) || val < min || val > max || String(val) !== input.value.replace(',', '.');
-            input.classList.toggle("invalid", isInvalid);
+            const text = input.value.replace(',', '.');
+            const val = parseFloat(text);
+            const isInvalid = !pattern.test(text) || val < min || val > max;            input.classList.toggle("invalid", isInvalid);
             input.classList.toggle("changed", val !== parseFloat(input.dataset.initial));
             updateSaveBtn();
           }
@@ -591,7 +762,6 @@ class Html
           plus.addEventListener("click", () => adjust(step));
 
           input.addEventListener("input", () => {
-            input.value = input.value.replace(/[^0-9\-\.]/g, "");
             validate();
             updateInfoBox();
           });          
@@ -651,44 +821,76 @@ class Html
         { passive: false }
       );
 
-      async function updateModelAttitude() {
+      // Warn before leaving a page with unsaved edits, by a nav button, the back button or a reload
+      window.addEventListener("beforeunload", (e) => {
+        if (!submitting && isAnyFieldsetDirty()) {
+          e.preventDefault();
+          e.returnValue = "";
+        }
+      });
+
+      function setText(id, text) {
+        const el = document.getElementById(id);
+
+        if (el && el.textContent !== text) {
+          el.textContent = text;
+        }
+      }
+
+      // Fetch live data, show it, then fetch again after intervalMs
+      async function poll(url, show, intervalMs) {
         try {
-          const response = await fetch("/MODEL");
+          const response = await fetch(url);
 
           if (!response.ok) {
             throw new Error("HTTP " + response.status);
           }
 
-          const data = await response.json();
-          const pitch = document.getElementById("modelPitch");
-          const roll = document.getElementById("modelRoll");
-          const yaw = document.getElementById("modelYaw");
-          const volts = document.getElementById("batteryVolts");
-          const focused = document.activeElement;
-          const newPitch = Number(data.pitch).toFixed(1);
-          const newRoll = Number(data.roll).toFixed(1);
-          const newYaw = Number(data.yaw).toFixed(1);
-          const newVolts = Number(data.volts).toFixed(2);
-
-          if (pitch.textContent !== newPitch) {
-            pitch.textContent = newPitch;
-          }
-
-          if (roll.textContent !== newRoll) {
-            roll.textContent = newRoll;
-          }
-
-          if (yaw.textContent !== newYaw) {
-            yaw.textContent = newYaw;
-          }
-
-          if (volts.textContent !== newVolts) {
-            volts.textContent = newVolts;
-          }
-
+          show(await response.json());
         } catch (error) {
-          console.error("Failed to update model attitude:", error);
+          console.error("Failed to update from " + url + ":", error);
         }
+
+        setTimeout(() => poll(url, show, intervalMs), intervalMs);
+      }
+
+      function showModel(data) {
+        setText("modelPitch", Number(data.pitch).toFixed(1));
+        setText("modelRoll", Number(data.roll).toFixed(1));
+        setText("modelYaw", Number(data.yaw).toFixed(1));
+        setText("batteryVolts", Number(data.volts).toFixed(2));
+      }
+
+      // Each bar is centred, filling right for a positive channel value and left for a negative one
+      function showStatus(data) {
+        const bars = document.getElementById("rcBars");
+
+        setText("freeHeap", String(data.heap));
+        setText("batteryVolts", Number(data.volts).toFixed(2));
+
+        if (bars.children.length !== data.rc.length) {
+          bars.innerHTML = "";
+          data.rc.forEach((value, i) => {
+            const row = document.createElement("div");
+            row.className = "rc-row";
+            row.innerHTML = `<span class="rc-ch">${i + 1}</span><div class="rc-bar"><div class="rc-fill"></div></div><span class="rc-val"></span>`;
+            bars.appendChild(row);
+          });
+        }
+
+        data.rc.forEach((value, i) => {
+          const row = bars.children[i];
+          const half = Math.min(Math.abs(value), 1024) / 1024 * 50;
+          const fill = row.querySelector(".rc-fill");
+          const text = row.querySelector(".rc-val");
+
+          fill.style.left = (value < 0 ? 50 - half : 50) + "%";
+          fill.style.width = half + "%";
+
+          if (text.textContent !== String(value)) {
+            text.textContent = String(value);
+          }
+        });
       }
 
     window.addEventListener("load", () => {
@@ -700,7 +902,13 @@ class Html
       }
     });
 
-    updateModelAttitude();
-    setInterval(updateModelAttitude, 500);
+    // Each page polls only its own live data
+    if (document.getElementById("modelPitch")) {
+      poll("/MODEL", showModel, 500);
+    }
+
+    if (document.getElementById("rcBars")) {
+      poll("/STATUSDATA", showStatus, 100);
+    }
 )rawliteral";
 };
