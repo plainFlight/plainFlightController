@@ -57,6 +57,7 @@ class Configurator
     const float getYawTrim() const {return m_fileData.levelTrim.yaw;};
     FileSystem::ServoTrims const * const getServoTrims() const {return &m_fileData.servoTrim;};
     const float getBatteryScaler() const {return m_fileData.batteryScaler;};
+    FileSystem::AutoLaunch  const * const getAutoLaunch() const {return &m_fileData.autoLaunch;};
     const char* getBoardName() const {return m_boardName;};
 
     void updateBatteryVoltage(const float batteryVoltage) {m_batteryVoltage = batteryVoltage;};
@@ -86,35 +87,43 @@ class Configurator
     * @note   A change to a key or a scale needs a new Settings::SCHEMA.
     * @note   The web page shows the settings of each group in the order of the rows here.
     */
-    static constexpr uint32_t SETTINGS_COUNT = 25U;   //Must equal the number of rows, otherwise compiling fails
+
+    static constexpr uint32_t SETTINGS_COUNT = 31U;   //Must equal the number of rows, otherwise compiling fails
+
     using Group = Settings::Group;
     const Settings::Row m_settings[SETTINGS_COUNT] = {
-      //key            label              group               storage                          default             min       max      decimals  scale
-      {"Pitch P",      "P",               Group::PITCH,       &m_fileData.gains.pitch.p,       25.0f,             0.0f,      200.0f,     0,     1},
-      {"Pitch I",      "I",               Group::PITCH,       &m_fileData.gains.pitch.i,       50.0f,             0.0f,      500.0f,     0,     1},
-      {"Pitch D",      "D",               Group::PITCH,       &m_fileData.gains.pitch.d,       0.0f,              0.0f,      200.0f,     0,     10},
-      {"Pitch F",      "F",               Group::PITCH,       &m_fileData.gains.pitch.ff,      18.0f,             0.0f,      50.0f,      0,     1},
-      {"Roll P",       "P",               Group::ROLL,        &m_fileData.gains.roll.p,        25.0f,             0.0f,      200.0f,     0,     1},
-      {"Roll I",       "I",               Group::ROLL,        &m_fileData.gains.roll.i,        50.0f,             0.0f,      500.0f,     0,     1},
-      {"Roll D",       "D",               Group::ROLL,        &m_fileData.gains.roll.d,        0.0f,              0.0f,      200.0f,     0,     10},
-      {"Roll F",       "F",               Group::ROLL,        &m_fileData.gains.roll.ff,       18.0f,             0.0f,      50.0f,      0,     1},
-      {"Yaw P",        "P",               Group::YAW,         &m_fileData.gains.yaw.p,         25.0f,             0.0f,      200.0f,     0,     1},
-      {"Yaw I",        "I",               Group::YAW,         &m_fileData.gains.yaw.i,         50.0f,             0.0f,      500.0f,     0,     1},
-      {"Yaw D",        "D",               Group::YAW,         &m_fileData.gains.yaw.d,         0.0f,              0.0f,      200.0f,     0,     10},
-      {"Yaw F",        "F",               Group::YAW,         &m_fileData.gains.yaw.ff,        10.0f,             0.0f,      50.0f,      0,     1},
-      {"Pitch Rate",   "Pitch (deg/s)",   Group::RATES,       &m_fileData.rates.pitch,         rateDefault(200),  MIN_RATE,  MAX_RATE,   0,     100},
-      {"Roll Rate",    "Roll (deg/s)",    Group::RATES,       &m_fileData.rates.roll,          rateDefault(200),  MIN_RATE,  MAX_RATE,   0,     100},
-      {"Yaw Rate",     "Yaw (deg/s)",     Group::RATES,       &m_fileData.rates.yaw,           rateDefault(150),  MIN_RATE,  MAX_RATE,   0,     100},
-      {"Pitch Angle",  "Pitch (degrees)", Group::MAX_ANGLES,  &m_fileData.maxAngle.pitch,      55.0f,             1.0f,      90.0f,      0,     100},
-      {"Roll Angle",   "Roll (degrees)",  Group::MAX_ANGLES,  &m_fileData.maxAngle.roll,       55.0f,             1.0f,      90.0f,      0,     100},
-      {"Pitch Trim",   "Pitch (degrees)", Group::LEVEL_TRIMS, &m_fileData.levelTrim.pitch,     0.0f,              -25.0f,    25.0f,      1,     1},
-      {"Roll Trim",    "Roll (degrees)",  Group::LEVEL_TRIMS, &m_fileData.levelTrim.roll,      0.0f,              -25.0f,    25.0f,      1,     1},
-      {"Yaw Trim",     "Yaw (degrees)",   Group::LEVEL_TRIMS, &m_fileData.levelTrim.yaw,       0.0f,              -25.0f,    25.0f,      1,     1},
-      {"Servo1 Trim",  "Servo 1",         Group::SERVO_TRIMS, &m_fileData.servoTrim.servo1,    0.0f,              -200.0f,   200.0f,     0,     1},
-      {"Servo2 Trim",  "Servo 2",         Group::SERVO_TRIMS, &m_fileData.servoTrim.servo2,    0.0f,              -200.0f,   200.0f,     0,     1},
-      {"Servo3 Trim",  "Servo 3",         Group::SERVO_TRIMS, &m_fileData.servoTrim.servo3,    0.0f,              -200.0f,   200.0f,     0,     1},
-      {"Servo4 Trim",  "Servo 4",         Group::SERVO_TRIMS, &m_fileData.servoTrim.servo4,    0.0f,              -200.0f,   200.0f,     0,     1},
-      {"Batt Scale",   "Scaler",          Group::BATTERY,     &m_fileData.batteryScaler,       0.00357f,          0.0f,      0.05f,      5,     1},
+      //key            label                    group               storage                                     default             min       max      decimals  scale
+      {"Pitch P",      "P",                     Group::PITCH,       &m_fileData.gains.pitch.p,                  25.0f,             0.0f,      200.0f,     0,     1},
+      {"Pitch I",      "I",                     Group::PITCH,       &m_fileData.gains.pitch.i,                  50.0f,             0.0f,      500.0f,     0,     1},
+      {"Pitch D",      "D",                     Group::PITCH,       &m_fileData.gains.pitch.d,                  0.0f,              0.0f,      200.0f,     0,     10},
+      {"Pitch F",      "F",                     Group::PITCH,       &m_fileData.gains.pitch.ff,                 18.0f,             0.0f,      50.0f,      0,     1},
+      {"Roll P",       "P",                     Group::ROLL,        &m_fileData.gains.roll.p,                   25.0f,             0.0f,      200.0f,     0,     1},
+      {"Roll I",       "I",                     Group::ROLL,        &m_fileData.gains.roll.i,                   50.0f,             0.0f,      500.0f,     0,     1},
+      {"Roll D",       "D",                     Group::ROLL,        &m_fileData.gains.roll.d,                   0.0f,              0.0f,      200.0f,     0,     10},
+      {"Roll F",       "F",                     Group::ROLL,        &m_fileData.gains.roll.ff,                  18.0f,             0.0f,      50.0f,      0,     1},
+      {"Yaw P",        "P",                     Group::YAW,         &m_fileData.gains.yaw.p,                    25.0f,             0.0f,      200.0f,     0,     1},
+      {"Yaw I",        "I",                     Group::YAW,         &m_fileData.gains.yaw.i,                    50.0f,             0.0f,      500.0f,     0,     1},
+      {"Yaw D",        "D",                     Group::YAW,         &m_fileData.gains.yaw.d,                    0.0f,              0.0f,      200.0f,     0,     10},
+      {"Yaw F",        "F",                     Group::YAW,         &m_fileData.gains.yaw.ff,                   10.0f,             0.0f,      50.0f,      0,     1},
+      {"Pitch Rate",   "Pitch (deg/s)",         Group::RATES,       &m_fileData.rates.pitch,                    rateDefault(200),  MIN_RATE,  MAX_RATE,   0,     100},
+      {"Roll Rate",    "Roll (deg/s)",          Group::RATES,       &m_fileData.rates.roll,                     rateDefault(200),  MIN_RATE,  MAX_RATE,   0,     100},
+      {"Yaw Rate",     "Yaw (deg/s)",           Group::RATES,       &m_fileData.rates.yaw,                      rateDefault(150),  MIN_RATE,  MAX_RATE,   0,     100},
+      {"Pitch Angle",  "Pitch (degrees)",       Group::MAX_ANGLES,  &m_fileData.maxAngle.pitch,                 55.0f,             1.0f,      90.0f,      0,     100},
+      {"Roll Angle",   "Roll (degrees)",        Group::MAX_ANGLES,  &m_fileData.maxAngle.roll,                  55.0f,             1.0f,      90.0f,      0,     100},
+      {"Pitch Trim",   "Pitch (degrees)",       Group::LEVEL_TRIMS, &m_fileData.levelTrim.pitch,                0.0f,              -25.0f,    25.0f,      1,     1},
+      {"Roll Trim",    "Roll (degrees)",        Group::LEVEL_TRIMS, &m_fileData.levelTrim.roll,                 0.0f,              -25.0f,    25.0f,      1,     1},
+      {"Yaw Trim",     "Yaw (degrees)",         Group::LEVEL_TRIMS, &m_fileData.levelTrim.yaw,                  0.0f,              -25.0f,    25.0f,      1,     1},
+      {"Servo1 Trim",  "Servo 1",               Group::SERVO_TRIMS, &m_fileData.servoTrim.servo1,               0.0f,              -200.0f,   200.0f,     0,     1},
+      {"Servo2 Trim",  "Servo 2",               Group::SERVO_TRIMS, &m_fileData.servoTrim.servo2,               0.0f,              -200.0f,   200.0f,     0,     1},
+      {"Servo3 Trim",  "Servo 3",               Group::SERVO_TRIMS, &m_fileData.servoTrim.servo3,               0.0f,              -200.0f,   200.0f,     0,     1},
+      {"Servo4 Trim",  "Servo 4",               Group::SERVO_TRIMS, &m_fileData.servoTrim.servo4,               0.0f,              -200.0f,   200.0f,     0,     1},
+      {"Batt Scale",   "Scaler",                Group::BATTERY,     &m_fileData.batteryScaler,                  0.00357f,          0.0f,      0.05f,      5,     1},
+      {"Idle Time",    "Idle Up (s)",           Group::LAUNCH,      &m_fileData.autoLaunch.idleUpDuration,      3.0f,              1.0f,      5.0f,       0,     1000},
+      {"Throttle Time","Ramp Up (s)",           Group::LAUNCH,      &m_fileData.autoLaunch.throttleUpDuration,  3.0f,              1.0f,      5.0f,       0,     1000},
+      {"Climb Time",   "Climb (s)",             Group::LAUNCH,      &m_fileData.autoLaunch.climbDuration,       8.0f,              1.0f,      10.0f,      0,     1000},
+      {"Climb Angle",  "Climb (degrees)",       Group::LAUNCH,      &m_fileData.autoLaunch.climbAngle,          15.0f,             0.0f,      45.0f,      0,     100},
+      {"Idle Throttle","Idle Throttle (%%)",    Group::LAUNCH,      &m_fileData.autoLaunch.idleThrottle,        10.0f,             0.0f,      10.0f,      0,     1},
+      {"Climb Throttle","Climb Throttle (%%)",  Group::LAUNCH,      &m_fileData.autoLaunch.climbThrottle,       80.0f,             10.0f,     100.0f,     0,     1},
     };
 
     bool m_loadedDefault[SETTINGS_COUNT] = {};   //Settings that were missing or not valid in the file at boot, listed on the web page

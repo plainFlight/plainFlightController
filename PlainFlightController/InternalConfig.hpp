@@ -161,6 +161,8 @@ static constexpr HardwareSerial* resolveUart(SerialPort port)
     "Configuration Error: USE_HEADING_HOLD is enabled but HEADING_HOLD_CHANNEL is not assigned.");
   static_assert(!Config::USE_PROP_HANG_MODE || (Config::PROP_HANG_CHANNEL != RcChannelName::NONE),
     "Configuration Error: USE_PROP_HANG_MODE is enabled but PROP_HANG_CHANNEL is not assigned.");
+  static_assert(!Config::USE_AUTO_LAUNCH || (Config::AUTO_LAUNCH != RcChannelName::NONE),
+    "Configuration Error: USE_AUTO_LAUNCH is enabled but AUTO_LAUNCH is not assigned.");
 
   // Check feature enabled when channel is assigned
   static_assert(Config::USE_FLAPS || (Config::FLAPS_CHANNEL == RcChannelName::NONE),
@@ -169,6 +171,8 @@ static constexpr HardwareSerial* resolveUart(SerialPort port)
     "Configuration Error: HEADING_HOLD_CHANNEL is assigned but USE_HEADING_HOLD is not enabled.");
   static_assert(Config::USE_PROP_HANG_MODE || (Config::PROP_HANG_CHANNEL == RcChannelName::NONE),
     "Configuration Error: PROP_HANG_CHANNEL is assigned but USE_PROP_HANG_MODE is not enabled.");
+  static_assert(Config::USE_AUTO_LAUNCH || (Config::AUTO_LAUNCH == RcChannelName::NONE),
+    "Configuration Error: AUTO_LAUNCH is assigned but USE_AUTO_LAUNCH is not enabled.");
 
   // Duplicate channel assignment check
   static_assert(!ChannelValidation::channelIsDuplicated(),
@@ -187,6 +191,10 @@ static constexpr HardwareSerial* resolveUart(SerialPort port)
   // Ensure that Monitor is globally enabled if a Monitor is used
   static_assert(Config::USE_MONITOR || (Config::MONITOR_SOURCE == MonitorSource::NONE),
     "Configuration Error: MONITOR_SOURCE needs USE_MONITOR set to true.");
+
+  // Ensure that auto launch is only used with fixed wing models
+  static_assert((MODEL_IS_MULTICOPTER && (!Config::USE_AUTO_LAUNCH)) || MODEL_IS_FIXED_WING,
+    "Configuration Error: USE_AUTO_LAUNCH only usable with fixed wing models.");
 
   //==========================================================================
   // BUILD SETTINGS

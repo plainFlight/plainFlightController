@@ -370,7 +370,11 @@ WifiConfig::handleSave()
   {
     const Settings::Row* const row = checkArg(i, &shown, reason, sizeof(reason));
 
-    if (nullptr != row->storage.intValue)
+    if (nullptr != row->storage.uintValue)
+    {
+      *row->storage.uintValue = Settings::toStoredUint(shown, row->scale);
+    }
+    else if (nullptr != row->storage.intValue)
     {
       *row->storage.intValue = Settings::toStoredInt(shown, row->scale);
     }
