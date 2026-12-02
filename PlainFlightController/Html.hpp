@@ -92,6 +92,7 @@ class Html
     static_assert((sizeof(GROUPS) / sizeof(GROUPS[0])) == static_cast<size_t>(Settings::Group::COUNT), "One GROUPS entry is needed for each Settings::Group");
 
     //Page head and header. The firmware version and the board name are sent between the pieces, then the nav bar
+    //The shared CSS and JS addresses carry the compile date and time, so a new build cannot use a copy cached from an earlier one
     static constexpr char PAGE_HEAD[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html lang="en">
   <head>
@@ -721,7 +722,8 @@ class Html
           function validate() {
             const text = input.value.replace(',', '.');
             const val = parseFloat(text);
-            const isInvalid = !pattern.test(text) || val < min || val > max;            input.classList.toggle("invalid", isInvalid);
+            const isInvalid = !pattern.test(text) || val < min || val > max;
+            input.classList.toggle("invalid", isInvalid);
             input.classList.toggle("changed", val !== parseFloat(input.dataset.initial));
             updateSaveBtn();
           }
@@ -795,14 +797,10 @@ class Html
         );
       }
 
-      document
-        .querySelectorAll('a[href="javascript:window.location.reload();"]')
-        .forEach((link) => {
+      document.querySelectorAll(".nav-btn").forEach((link) => {
           link.addEventListener("click", (e) => {
-            if (isAnyFieldsetDirty()) {
-              if (!confirm("You have unsaved changes.\nRefresh anyway?")) {
+            if (isAnyFieldsetDirty() && !confirm("You have unsaved changes.\nLeave this page?")) {
                 e.preventDefault();
-              }
             }
           });
         });

@@ -155,11 +155,10 @@ WifiConfig::startWifiConfigurator()
   server.on(STR_FILE_JS, HTTP_GET, [this](){sendSharedFile(STR_TEXT_JS, APP_JS);});
 
   //Captive portal detection
-  server.on(STR_PORTAL_ROOT_1, HTTP_GET, [this](){handleRoot();});
-  server.on(STR_PORTAL_ROOT_2, HTTP_GET, [this](){handleRoot();});
-  server.on(STR_PORTAL_ROOT_3, HTTP_GET, [this](){handleRoot();});
-  server.on(STR_PORTAL_ROOT_4, HTTP_GET, [this](){handleRoot();});
-  server.on(STR_PORTAL_ROOT_5, HTTP_GET, [this](){handleRoot();});
+  for (const char* const path : PORTAL_ROOTS)
+  {
+    server.on(path, HTTP_GET, [this](){handleRoot();});
+  }
   server.onNotFound([this](){handleNotFound();});
 
   //Handle live updates

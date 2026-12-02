@@ -65,12 +65,19 @@ class WifiConfig : public Html
     static constexpr uint32_t ROW_BUFF_SIZE = 700U;      //One setting on the web page, see Html::ROW
     static constexpr uint32_t REASON_BUFF_SIZE = 96U;    //Why a save was refused
     static constexpr uint32_t NAV_BUFF_SIZE = 96U;       //One nav bar button, see Html::NAV_LINK
-    static constexpr uint32_t STATUS_BUFF_SIZE = 160U;   //One fixed value on the Status page, see Html::STATUS_ROW    //Captive portal strings
-    static constexpr char STR_PORTAL_ROOT_1[] = "/generate_204";
-    static constexpr char STR_PORTAL_ROOT_2[] = "/hotspot-detect.html";
-    static constexpr char STR_PORTAL_ROOT_3[] = "/connecttest.txt";
-    static constexpr char STR_PORTAL_ROOT_4[] = "/ncsi.txt";
-    static constexpr char STR_PORTAL_ROOT_5[] = "/fwlink";
+    static constexpr uint32_t STATUS_BUFF_SIZE = 160U;   //One fixed value on the Status page, see Html::STATUS_ROW
+    //Captive portal strings
+    static constexpr uint32_t N_ROOTS = 7U;
+    //Captive portal detection paths, each redirected to the Tuning page
+    static constexpr const char* PORTAL_ROOTS[] = {
+      "/generate_204",
+      "/hotspot-detect.html",
+      "/connecttest.txt",
+      "/ncsi.txt",
+      "/fwlink",
+      "/success.txt",
+      "/canonical.html"
+    };
     //Pages, other than those in Html::PAGES
     static constexpr char STR_PAGE_ROOT[] = "/";
     //Images&Icons
