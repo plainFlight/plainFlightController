@@ -21,7 +21,6 @@
 * @brief  This class contains methods that controls the wifi and HTML web page.
 */
 
-#include <esp_system.h>
 #include "WifiConfig.hpp"
 #include "Config.hpp"
 #include "InternalConfig.hpp"
@@ -376,7 +375,6 @@ WifiConfig::sendStatus()
   {
     sendStatusRow("Build", s_buildIdentity);
   }
-  sendStatusRow("Last reset", resetReasonText());
   sendStatusRow("IMU", Config::SelectedImu::NAME);
   sendStatusRow("Gyro range", gyroRange);
   sendText(STATUS_LIVE);
@@ -401,32 +399,6 @@ WifiConfig::sendStatusRow(const char* const label, const char* const value)
   else
   {
     server.sendContent(html, static_cast<size_t>(n));
-  }
-}
-
-
-/**
-* @brief    Why the board last started.
-* @return   Text for the Status page.
-* @note     The reason is recorded at boot and does not change while the board runs. Leaving the
-*           configurator restarts the board, so after a configurator session it reads as a software reset.
-*/
-const char*
-WifiConfig::resetReasonText()
-{
-  switch (esp_reset_reason())
-  {
-    case ESP_RST_POWERON:   return "Power-on";
-    case ESP_RST_EXT:       return "External reset";
-    case ESP_RST_SW:        return "Software reset";
-    case ESP_RST_PANIC:     return "Crash";
-    case ESP_RST_INT_WDT:   return "Interrupt watchdog";
-    case ESP_RST_TASK_WDT:  return "Task watchdog";
-    case ESP_RST_WDT:       return "Other watchdog";
-    case ESP_RST_DEEPSLEEP: return "Wake from deep sleep";
-    case ESP_RST_BROWNOUT:  return "Brownout";
-    case ESP_RST_SDIO:      return "SDIO reset";
-    default:                return "Unknown";
   }
 }
 

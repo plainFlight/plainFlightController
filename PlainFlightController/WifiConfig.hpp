@@ -110,7 +110,6 @@ class WifiConfig : public Html
     void sendRow(const Settings::Row& row);
     void sendStatus();
     void sendStatusRow(const char* const label, const char* const value);
-    static const char* resetReasonText();
     void sendSharedFile(const char* const contentType, const char* const content);
     void handleRoot();
     void handleNotFound();
