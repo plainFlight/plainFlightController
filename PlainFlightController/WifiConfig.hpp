@@ -66,8 +66,6 @@ class WifiConfig : public Html
     static constexpr uint32_t REASON_BUFF_SIZE = 96U;    //Why a save was refused
     static constexpr uint32_t NAV_BUFF_SIZE = 96U;       //One nav bar button, see Html::NAV_LINK
     static constexpr uint32_t STATUS_BUFF_SIZE = 160U;   //One fixed value on the Status page, see Html::STATUS_ROW
-    //Captive portal strings
-    static constexpr uint32_t N_ROOTS = 7U;
     //Captive portal detection paths, each redirected to the Tuning page
     static constexpr const char* PORTAL_ROOTS[] = {
       "/generate_204",

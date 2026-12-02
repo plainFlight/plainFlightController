@@ -87,7 +87,7 @@ class Html
               <p class="p1">
                 Calculated: <span id="batteryVolts">0.00</span> Volts<br>
               </p>)rawliteral"},
-      {"Auto Launch", ""},   
+      {"Auto Launch", Page::TUNING, ""},   
     };
     static_assert((sizeof(GROUPS) / sizeof(GROUPS[0])) == static_cast<size_t>(Settings::Group::COUNT), "One GROUPS entry is needed for each Settings::Group");
 
