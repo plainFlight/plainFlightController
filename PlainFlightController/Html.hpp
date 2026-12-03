@@ -198,6 +198,8 @@ class Html
       <fieldset>
         <legend>Receiver Channels</legend>
         <div class="group">
+          <p class="rc-help">Range -1024 to +1024, centre 0. A switch reads high above +512 and low below -512.</p>
+          <p id="rcStale" class="notice" hidden>No live data from the board. The page pauses while the arm switch is on.</p>
           <div id="rcBars" class="rc-bars"></div>
         </div>
       </fieldset>
@@ -358,6 +360,16 @@ class Html
         color: #333;
       }
 
+      p.rc-help {
+        font-size: 14px;
+        color: #333;
+        margin: 0 0 0.5rem;
+      }
+
+      .rc-bars.stale {
+        opacity: 0.4;
+      }
+
       .rc-bars {
         display: flex;
         flex-direction: column;
@@ -387,6 +399,20 @@ class Html
         background-color: #fff;
         border-radius: 3px;
         overflow: hidden;
+      }
+
+      /* Switch thresholds at -512 and +512, drawn above the fill */
+      .rc-bar::before {
+        content: '';
+        position: absolute;
+        left: 25%;
+        width: 50%;
+        top: 0;
+        bottom: 0;
+        box-sizing: border-box;
+        border-left: 1px solid #ccc;
+        border-right: 1px solid #ccc;
+        z-index: 1;
       }
 
       .rc-bar::after {
@@ -835,10 +861,14 @@ class Html
         }
       }
 
-      // Fetch live data, show it, then fetch again after intervalMs
+      // Fetch live data, show it, then fetch again after intervalMs.
+      // A fetch with no reply is abandoned after 2 s, so polling resumes once the board answers again
       async function poll(url, show, intervalMs) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 2000);
+
         try {
-          const response = await fetch(url);
+          const response = await fetch(url, { signal: controller.signal });
 
           if (!response.ok) {
             throw new Error("HTTP " + response.status);
@@ -847,6 +877,8 @@ class Html
           show(await response.json());
         } catch (error) {
           console.error("Failed to update from " + url + ":", error);
+        } finally {
+          clearTimeout(timer);
         }
 
         setTimeout(() => poll(url, show, intervalMs), intervalMs);
@@ -859,10 +891,21 @@ class Html
         setText("batteryVolts", Number(data.volts).toFixed(2));
       }
 
+      let lastStatusMs = Date.now();
+
+      // The board stops answering while it is out of the configurator, for example while the arm switch is on
+      function showStaleStatus() {
+        const stale = (Date.now() - lastStatusMs) > 1500;
+
+        document.getElementById("rcBars").classList.toggle("stale", stale);
+        document.getElementById("rcStale").hidden = !stale;
+      }
+
       // Each bar is centred, filling right for a positive channel value and left for a negative one
       function showStatus(data) {
         const bars = document.getElementById("rcBars");
-
+        
+        lastStatusMs = Date.now();
         setText("freeHeap", String(data.heap));
         setText("batteryVolts", Number(data.volts).toFixed(2));
 
@@ -907,6 +950,7 @@ class Html
 
     if (document.getElementById("rcBars")) {
       poll("/STATUSDATA", showStatus, 100);
+      setInterval(showStaleStatus, 250);
     }
 )rawliteral";
 };
