@@ -39,6 +39,7 @@ class Lsm6dsox
   public:
     static constexpr uint8_t LSM6DSOX_WHOAMI_VALUE  = 0x6CU;
     static constexpr uint8_t WHOAMI_VALUE           = LSM6DSOX_WHOAMI_VALUE;  //Uniform name, so IMU.cpp can check Config::SelectedImu::WHOAMI_VALUE regardless of the device selected.
+    static constexpr char NAME[]                    = "LSM6DSOX";  //Shown on the Status page of the web configurator.
     //I2C address - unlike MPU6050's, this isn't fixed in silicon: it's a hardware
     //strapping choice on the breakout board (SDO/SA0 pin tied high = 0x6B, tied low =
     //0x6A). 0x6A is the default here because it's what a no-jumper module resolves to.

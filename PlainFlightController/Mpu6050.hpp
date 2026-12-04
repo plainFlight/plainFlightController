@@ -37,6 +37,7 @@ class Mpu6050
     static constexpr uint8_t MPU6050_I2C_ADDRESS    = 0x68U;  //Fixed I2C bus address.
     static constexpr uint8_t MPU6050_WHOAMI_VALUE   = 0x68U;  //Expected WHO_AM_I register (0x75) value. Coincides numerically with the I2C address above, but is a distinct register/value.
     static constexpr uint8_t WHOAMI_VALUE           = MPU6050_WHOAMI_VALUE;  //Uniform name, so IMU.cpp can check Config::SelectedImu::WHOAMI_VALUE regardless of the device selected.
+    static constexpr char NAME[]                    = "MPU6050";  //Shown on the Status page of the web configurator.
 
     //Registers
     static constexpr uint8_t PWR_MGMT_1             = 0x6BU;  //Power management 1 - device reset (bit7), sleep (bit6), clock select.

@@ -1,5 +1,5 @@
 /* 
-* Copyright (c) 2025 P.Cook (alias 'plainFlight')
+* Copyright (c) 2025, 2026 P.Cook (alias 'plainFlight')
 *
 * This file is part of the PlainFlightController distribution (https://github.com/plainFlight/plainFlightController).
 * 
@@ -30,6 +30,7 @@
 #include "Config.hpp"
 #include "InternalConfig.hpp"
 #include "Settings.hpp"
+#include "RxBase.hpp"
 
 
 class Configurator
@@ -62,6 +63,15 @@ class Configurator
 
     void updateBatteryVoltage(const float batteryVoltage) {m_batteryVoltage = batteryVoltage;};
     void updateImuAngles(const float pitch, const float roll, const float yaw) {m_pitch = pitch; m_roll = roll; m_yaw = yaw;};
+    void updateRcData(RxBase::RxPacket const * const rcData) {m_rcData = *rcData;};
+
+    /**
+    * @brief  Sets the build identity shown on the Status page, for example a git hash.
+    * @param  text  Build identity. When it is not set, or is empty, the line is left off the page.
+    * @note   Nothing in the firmware calls this, so by default the Build line is not shown.
+    *         A sketch can call it in setup(), for example with a git hash supplied by its build.
+    */
+    static void setBuildIdentity(const char* const text){WifiConfig::setBuildIdentity(text);};
 
   private:
     static constexpr char KEY_SCHEMA[] = "Schema";
@@ -122,8 +132,8 @@ class Configurator
       {"Throttle Time","Ramp Up (s)",           Group::LAUNCH,      &m_fileData.autoLaunch.throttleUpDuration,  3.0f,              1.0f,      5.0f,       0,     1000},
       {"Climb Time",   "Climb (s)",             Group::LAUNCH,      &m_fileData.autoLaunch.climbDuration,       8.0f,              1.0f,      10.0f,      0,     1000},
       {"Climb Angle",  "Climb (degrees)",       Group::LAUNCH,      &m_fileData.autoLaunch.climbAngle,          15.0f,             0.0f,      45.0f,      0,     100},
-      {"Idle Throttle","Idle Throttle (%%)",    Group::LAUNCH,      &m_fileData.autoLaunch.idleThrottle,        10.0f,             0.0f,      10.0f,      0,     1},
-      {"Climb Throttle","Climb Throttle (%%)",  Group::LAUNCH,      &m_fileData.autoLaunch.climbThrottle,       80.0f,             10.0f,     100.0f,     0,     1},
+      {"Idle Throttle","Idle Throttle (%)",    Group::LAUNCH,      &m_fileData.autoLaunch.idleThrottle,        10.0f,             0.0f,      10.0f,      0,     1},
+      {"Climb Throttle","Climb Throttle (%)",  Group::LAUNCH,      &m_fileData.autoLaunch.climbThrottle,       80.0f,             10.0f,     100.0f,     0,     1},
     };
 
     bool m_loadedDefault[SETTINGS_COUNT] = {};   //Settings that were missing or not valid in the file at boot, listed on the web page
@@ -133,8 +143,9 @@ class Configurator
     float m_pitch          = 0.0f;
     float m_roll           = 0.0f;
     float m_yaw            = 0.0f;
+    RxBase::RxPacket m_rcData = {true, true, {0}};
 
     //Objects
-    WifiConfig wifi = WifiConfig(m_settings, SETTINGS_COUNT, m_loadedDefault, m_boardName, &m_batteryVoltage, &m_pitch, &m_roll, &m_yaw);
+    WifiConfig wifi = WifiConfig(m_settings, SETTINGS_COUNT, m_loadedDefault, m_boardName, &m_batteryVoltage, &m_pitch, &m_roll, &m_yaw, &m_rcData);
     FileSystem fileSys;
 };

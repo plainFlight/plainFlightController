@@ -28,6 +28,7 @@
 #include <DNSServer.h>
 #include "Html.hpp"
 #include "Settings.hpp"
+#include "RxBase.hpp"
 #include "Config.hpp"
 
 
@@ -39,7 +40,8 @@
 class WifiConfig : public Html
 {
   public:
-    WifiConfig(const Settings::Row* const settings, const uint32_t settingsCount, const bool* const loadedDefault, const char* const boardName, float* const batteryVoltage, float* const pitch, float* const roll, float* const yaw);
+    WifiConfig(const Settings::Row* const settings, const uint32_t settingsCount, const bool* const loadedDefault, const char* const boardName, float* const batteryVoltage, float* const pitch, float* const roll, float* const yaw, const RxBase::RxPacket* const rcData);
+    static void setBuildIdentity(const char* const text);
     void doWiFiStateMachine();
     bool startWifiConfigurator();
     void stopWifiConfigurator();
@@ -62,15 +64,20 @@ class WifiConfig : public Html
     static constexpr char PASSWORD[] = "12345678";
     static constexpr uint32_t ROW_BUFF_SIZE = 700U;      //One setting on the web page, see Html::ROW
     static constexpr uint32_t REASON_BUFF_SIZE = 96U;    //Why a save was refused
-    //Captive portal strings
-    static constexpr char STR_PORTAL_ROOT_1[] = "/generate_204";
-    static constexpr char STR_PORTAL_ROOT_2[] = "/hotspot-detect.html";
-    static constexpr char STR_PORTAL_ROOT_3[] = "/connecttest.txt";
-    static constexpr char STR_PORTAL_ROOT_4[] = "/ncsi.txt";
-    static constexpr char STR_PORTAL_ROOT_5[] = "/fwlink";
-    //Pages
+    static constexpr uint32_t NAV_BUFF_SIZE = 96U;       //One nav bar button, see Html::NAV_LINK
+    static constexpr uint32_t STATUS_BUFF_SIZE = 160U;   //One fixed value on the Status page, see Html::STATUS_ROW
+    //Captive portal detection paths, each redirected to the Tuning page
+    static constexpr const char* PORTAL_ROOTS[] = {
+      "/generate_204",
+      "/hotspot-detect.html",
+      "/connecttest.txt",
+      "/ncsi.txt",
+      "/fwlink",
+      "/success.txt",
+      "/canonical.html"
+    };
+    //Pages, other than those in Html::PAGES
     static constexpr char STR_PAGE_ROOT[] = "/";
-    static constexpr char STR_PAGE_MAIN[] = "/main";
     //Images&Icons
     static constexpr char STR_PAGE_FAVICON[] = "/favicon.ico";
     //Forms
@@ -80,6 +87,7 @@ class WifiConfig : public Html
     static constexpr char STR_FILE_JS[] = "/app.js";
     //Handle live updates
     static constexpr char STR_LIVE_UPDATE_MODEL[] = "/MODEL";
+    static constexpr char STR_LIVE_UPDATE_STATUS[] = "/STATUSDATA";
     //Strings
     static constexpr char STR_TEXT_PLAIN[] = "text/plain";
     static constexpr char STR_TEXT_HTML[] = "text/html";
@@ -89,23 +97,29 @@ class WifiConfig : public Html
     static constexpr char STR_LOCATION[] = "Location";
     static constexpr char STR_CACHE_CONTROL[] = "Cache-Control";
     static constexpr char STR_CACHE_ONE_HOUR[] = "max-age=3600";
-    static constexpr char STR_ESP_MAIN_URL[] = "http://192.168.4.1/main";
+    static constexpr char STR_ESP_TUNING_URL[] = "http://192.168.4.1/tuning";
 
     //Methods
-    void sendMain();
+    void sendPage(const Page page);
     void sendText(const char* const text);
+    void sendNav(const Page page);
     void sendNotice();
     void sendGroup(const Settings::Group group);
     void sendRow(const Settings::Row& row);
+    void sendStatus();
+    void sendStatusRow(const char* const label, const char* const value);
     void sendSharedFile(const char* const contentType, const char* const content);
     void handleRoot();
     void handleNotFound();
     //Forms methods
     void handleSave();
+    const Settings::Row* findRow(const String& key) const;
+    const char* pagePathOf(const Settings::Row* const row) const;
     const Settings::Row* checkArg(const int32_t index, float* const shown, char* const reason, const size_t reasonSize);
-    void sendNotSaved(const char* const reason);
+    void sendNotSaved(const char* const reason, const char* const backPath);
     //Methods for handling live updates
     void handleModelUpdates();
+    void handleStatusUpdates();
 
     //Variables
     const Settings::Row* m_settings;
@@ -118,6 +132,8 @@ class WifiConfig : public Html
     float* m_pitch;
     float* m_roll;
     float* m_yaw;
+    const RxBase::RxPacket* m_rcData;
+    inline static const char* s_buildIdentity = "";    //Shown on the Status page when not empty, see setBuildIdentity()
 
     //Objects
     DNSServer dnsServer;
