@@ -1,5 +1,5 @@
 /* 
-* Copyright (c) 2025 P.Cook (alias 'plainFlight')
+* Copyright (c) 2025, 2026 P.Cook (alias 'plainFlight')
 *
 * This file is part of the PlainFlightController distribution (https://github.com/plainFlight/plainFlightController).
 * 
@@ -510,6 +510,7 @@ FlightControl::doWifiApState()
   batteryMonitor.setVoltageScaler(config.getBatteryScaler());
   config.updateBatteryVoltage(batteryMonitor.getVoltage());
   config.updateImuAngles((imuData->pitch + config.getPitchTrim()), (imuData->roll + config.getRollTrim()), (imuData->yaw + config.getYawTrim()));
+  config.updateRcData(rc.getNormalisedRcData());
   config.operate();
 }
 
