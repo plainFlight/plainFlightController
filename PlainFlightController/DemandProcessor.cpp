@@ -257,8 +257,9 @@ DemandProcessor::decodeOperatingMode(FlightState* const flightState, FlightState
                           && (FlightState::AUTO_LAUNCH != *lastFlightState)) 
                           ? FlightState::WAITING_TO_DISARM : demandedFlightMode;
   }
-  else if (wifiApDemanded() && (!m_demand.autoLaunch))
+  else if (wifiApDemanded() && ((!m_demand.autoLaunch) || (m_demand.autoLaunch && (FlightState::AP_WIFI == demandedFlightState))))
   {
+    //Only enter WiFi if auto launch is not set, unless auto launch was set after wifi entered.
     demandedFlightState = FlightState::AP_WIFI;
   }
   else if (FlightState::AP_WIFI == demandedFlightState)
