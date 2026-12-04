@@ -252,7 +252,10 @@ DemandProcessor::decodeOperatingMode(FlightState* const flightState, FlightState
     }
 
     //If throttle is high and last state not a normal flight mode then wait to disarm, otherwise allow demanded flight state
-    demandedFlightState = (m_throttleHigh && (*lastFlightState > FlightState::PROP_HANG)) ? FlightState::WAITING_TO_DISARM : demandedFlightMode;
+    demandedFlightState = (m_throttleHigh 
+                          && (*lastFlightState > FlightState::PROP_HANG) 
+                          && (FlightState::AUTO_LAUNCH != *lastFlightState)) 
+                          ? FlightState::WAITING_TO_DISARM : demandedFlightMode;
   }
   else if (wifiApDemanded() && (!m_demand.autoLaunch))
   {
