@@ -692,8 +692,20 @@ FlightControl::checkStateChange()
 void
 FlightControl::processPIDF(DemandProcessor::Demands * const demands)
 {
-  demands->pitch = pitchPIDF.pidfController(demands->pitch, static_cast<int32_t>(imuData->sensor.gyro_Y * 100.0f), config.getPitchGains());
-  demands->roll = rollPIDF.pidfController(demands->roll, static_cast<int32_t>(imuData->sensor.gyro_X * 100.0f), config.getRollGains());
+  PIDF::Gains rollGains = *config.getRollGains();
+  PIDF::Gains pitchGains = *config.getPitchGains();
+
+  //Calculate throttle based P gain attenuation.
+  rollGains.p = throttleAttenuation(demands->throttle, rollGains.p, rollGains.pTPA);  
+  pitchGains.p = throttleAttenuation(demands->throttle, pitchGains.p, pitchGains.pTPA);  
+
+  //Calculate throttle based D gain damping.  
+  rollGains.d = throttleAttenuation(demands->throttle, rollGains.d, rollGains.dTPA);  
+  pitchGains.d = throttleAttenuation(demands->throttle, pitchGains.d, pitchGains.dTPA);
+
+  //Calculate PIDs for each axis.
+  demands->pitch = pitchPIDF.pidfController(demands->pitch, static_cast<int32_t>(imuData->sensor.gyro_Y * 100.0f), &pitchGains);
+  demands->roll = rollPIDF.pidfController(demands->roll, static_cast<int32_t>(imuData->sensor.gyro_X * 100.0f), &rollGains);
   float gyro_Z = imuData->sensor.gyro_Z;
 
   if constexpr(InternalConfig::MODEL_IS_MULTICOPTER)
@@ -729,4 +741,23 @@ FlightControl::processPIDF(DemandProcessor::Demands * const demands)
       demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f), &yawGains);
     }
   }
+}
+
+
+/**
+* @brief Adjust gain on throttle position to assist dampening of speed oscillations.
+* @note  -ve attenuation decreases gain, +ve attenuation increases gain.
+* @param throttle     The demanded throttle.
+* @param dGain        The D gain for the axis.
+* @param attenuation  The damping required as set in configurator.
+*/
+uint32_t 
+FlightControl::throttleAttenuation(const int32_t throttle, const uint32_t gain, const float attenuation)
+{
+  constexpr float THROTTLE_FACTOR = 1.0f / static_cast<float>(RxBase::MAX_NORMALISED - RxBase::MIN_NORMALISED);
+
+  const float attenuationCalc = (static_cast<float>(throttle + RxBase::MAX_NORMALISED) * THROTTLE_FACTOR) * gain * attenuation; 
+  const int32_t attenuatedGain = static_cast<int32_t>(gain) + static_cast<int32_t>(attenuationCalc);  //Loss of precision occurs with float conversion.
+
+  return static_cast<uint32_t>(attenuatedGain);
 }

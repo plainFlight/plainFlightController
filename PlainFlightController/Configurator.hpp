@@ -98,7 +98,7 @@ class Configurator
     * @note   The web page shows the settings of each group in the order of the rows here.
     */
 
-    static constexpr uint32_t SETTINGS_COUNT = 31U;   //Must equal the number of rows, otherwise compiling fails
+    static constexpr uint32_t SETTINGS_COUNT = 35U;   //Must equal the number of rows, otherwise compiling fails
 
     using Group = Settings::Group;
     const Settings::Row m_settings[SETTINGS_COUNT] = {
@@ -107,10 +107,14 @@ class Configurator
       {"Pitch I",      "I",                     Group::PITCH,       &m_fileData.gains.pitch.i,                  50.0f,             0.0f,      500.0f,     0,     1},
       {"Pitch D",      "D",                     Group::PITCH,       &m_fileData.gains.pitch.d,                  0.0f,              0.0f,      200.0f,     0,     10},
       {"Pitch F",      "F",                     Group::PITCH,       &m_fileData.gains.pitch.ff,                 18.0f,             0.0f,      50.0f,      0,     1},
+      {"Pitch P-TPA",  "P-TPA",                 Group::PITCH,       &m_fileData.gains.pitch.pTPA,               0.0f,              -1.0f,     0.0f,       1,     1},
+      {"Pitch D-TPA",  "D-TPA",                 Group::PITCH,       &m_fileData.gains.pitch.dTPA,               0.0f,              0.0f,      1.0f,       1,     1},
       {"Roll P",       "P",                     Group::ROLL,        &m_fileData.gains.roll.p,                   25.0f,             0.0f,      200.0f,     0,     1},
       {"Roll I",       "I",                     Group::ROLL,        &m_fileData.gains.roll.i,                   50.0f,             0.0f,      500.0f,     0,     1},
       {"Roll D",       "D",                     Group::ROLL,        &m_fileData.gains.roll.d,                   0.0f,              0.0f,      200.0f,     0,     10},
       {"Roll F",       "F",                     Group::ROLL,        &m_fileData.gains.roll.ff,                  18.0f,             0.0f,      50.0f,      0,     1},
+      {"Roll P-TPA",   "P-TPA",                 Group::ROLL,        &m_fileData.gains.roll.pTPA,                0.0f,              -1.0f,     0.0f,       1,     1},
+      {"Roll D-TPA",   "D-TPA",                 Group::ROLL,        &m_fileData.gains.roll.dTPA,                0.0f,              0.0f,      1.0f,       1,     1},
       {"Yaw P",        "P",                     Group::YAW,         &m_fileData.gains.yaw.p,                    25.0f,             0.0f,      200.0f,     0,     1},
       {"Yaw I",        "I",                     Group::YAW,         &m_fileData.gains.yaw.i,                    50.0f,             0.0f,      500.0f,     0,     1},
       {"Yaw D",        "D",                     Group::YAW,         &m_fileData.gains.yaw.d,                    0.0f,              0.0f,      200.0f,     0,     10},
@@ -132,8 +136,8 @@ class Configurator
       {"Throttle Time","Ramp Up (s)",           Group::LAUNCH,      &m_fileData.autoLaunch.throttleUpDuration,  3.0f,              1.0f,      5.0f,       0,     1000},
       {"Climb Time",   "Climb (s)",             Group::LAUNCH,      &m_fileData.autoLaunch.climbDuration,       8.0f,              1.0f,      10.0f,      0,     1000},
       {"Climb Angle",  "Climb (degrees)",       Group::LAUNCH,      &m_fileData.autoLaunch.climbAngle,          15.0f,             0.0f,      45.0f,      0,     100},
-      {"Idle Throttle","Idle Throttle (%)",    Group::LAUNCH,      &m_fileData.autoLaunch.idleThrottle,        10.0f,             0.0f,      10.0f,      0,     1},
-      {"Climb Throttle","Climb Throttle (%)",  Group::LAUNCH,      &m_fileData.autoLaunch.climbThrottle,       80.0f,             10.0f,     100.0f,     0,     1},
+      {"Idle Throttle","Idle Throttle (%)",     Group::LAUNCH,      &m_fileData.autoLaunch.idleThrottle,        10.0f,             0.0f,      10.0f,      0,     1},
+      {"Climb Throttle","Climb Throttle (%)",   Group::LAUNCH,      &m_fileData.autoLaunch.climbThrottle,       80.0f,             10.0f,     100.0f,     0,     1},
     };
 
     bool m_loadedDefault[SETTINGS_COUNT] = {};   //Settings that were missing or not valid in the file at boot, listed on the web page

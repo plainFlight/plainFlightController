@@ -37,6 +37,8 @@ class Utilities
     Utilities(){};
     ~Utilities(){};
 
+    static constexpr uint64_t LOOP_RATE_US = 1000U;
+
     /**
     * @brief  Work time of the previous loop as measured by loopRateControl(), before the busy-wait.
     * @note   The loop's spare time is the loop period minus this value.
@@ -64,7 +66,6 @@ class Utilities
 
   private:
     //LoopRateControl methods data
-    static constexpr uint64_t LOOP_RATE_US = 1000U;
     uint64_t m_loopEndTime = 0U;
     uint64_t m_loopStartTime = 0U;
     uint64_t m_lastLoopTime = 0U;

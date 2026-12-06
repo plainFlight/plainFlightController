@@ -35,6 +35,8 @@ class PIDF
       int32_t i;
       int32_t d;
       int32_t ff;
+      float pTPA;
+      float dTPA;
     };
 
     struct AxisGains
