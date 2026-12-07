@@ -66,6 +66,9 @@ void
 Lsm6dsox::initialise()
 {
   begin();
+  //Select the normal register bank first. If FUNC_CFG_ACCESS has been left set, every write
+  //below, SW_RESET included, would otherwise land in a different register bank.
+  writeRegister(FUNC_CFG_ACCESS, USER_REGISTER_BANK);
   writeRegister(CTRL3_C, SW_RESET); // Reset
   delay(TURN_ON_DELAY_MS);
 
@@ -73,6 +76,7 @@ Lsm6dsox::initialise()
   //the first byte is read, release after the last); IF_INC=1 (default) preserved so
   //readData()'s sequential burst read keeps working.
   writeRegister(CTRL3_C, CTRL3_C_BDU_IF_INC); // Set configuration (BDU / IF_INC)
+  writeRegister(CTRL9_XL, CTRL9_XL_I3C_DISABLE); // I2C only - disable I3C
 
   if constexpr(Config::GYRO_RATE == GyroRate::IS_125_DEGS_SECOND)
   {
