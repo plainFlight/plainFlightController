@@ -42,12 +42,14 @@ namespace Settings
 
   /**
   * @brief  The groups of settings, each shown on the web page as one fieldset with its own Save button.
+  * @note   The ordering of Group must match that of the 'GroupInfo GROUPS[]' in HTML.hpp.
   */
   enum class Group : uint32_t
   {
     PITCH = 0U,
     ROLL,
     YAW,
+    TPA,
     RATES,
     MAX_ANGLES,
     LEVEL_TRIMS,

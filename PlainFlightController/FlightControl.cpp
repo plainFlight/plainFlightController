@@ -748,7 +748,7 @@ FlightControl::processPIDF(DemandProcessor::Demands * const demands)
 * @brief Adjust gain on throttle position to assist dampening of speed oscillations.
 * @note  -ve attenuation decreases gain, +ve attenuation increases gain.
 * @param throttle     The demanded throttle.
-* @param dGain        The D gain for the axis.
+* @param gain        The D gain for the axis.
 * @param attenuation  The damping required as set in configurator.
 */
 uint32_t 
@@ -757,7 +757,8 @@ FlightControl::throttleAttenuation(const int32_t throttle, const uint32_t gain, 
   constexpr float THROTTLE_FACTOR = 1.0f / static_cast<float>(RxBase::MAX_NORMALISED - RxBase::MIN_NORMALISED);
 
   const float attenuationCalc = (static_cast<float>(throttle + RxBase::MAX_NORMALISED) * THROTTLE_FACTOR) * gain * attenuation; 
-  const int32_t attenuatedGain = static_cast<int32_t>(gain) + static_cast<int32_t>(attenuationCalc);  //Loss of precision occurs with float conversion.
+  auto attenuatedGain = static_cast<int32_t>(std::lround(static_cast<float>(gain) + attenuationCalc));
+  attenuatedGain = (0 > attenuatedGain) ? 0 : attenuatedGain;
 
   return static_cast<uint32_t>(attenuatedGain);
 }
