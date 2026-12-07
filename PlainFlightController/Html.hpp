@@ -96,7 +96,7 @@ class Html
     static constexpr char PAGE_HEAD[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PlainFlightController Configurator</title>
     <link rel="stylesheet" href="/style.css?b=)rawliteral" __DATE__ " " __TIME__ R"rawliteral(">
   </head>
