@@ -40,9 +40,10 @@
 * @param    roll            Live roll angle shown on the page.
 * @param    yaw             Live yaw angle shown on the page.
 * @param    rcData          Live normalised receiver channels shown on the Status page.
+* @param    calibrateEsc    ESC calibration request, shown and changed on the Calibration page.
 * @note     TODO - this can be done better in the hpp.
 */
-WifiConfig::WifiConfig(const Settings::Row* const settings, const uint32_t settingsCount, const bool* const loadedDefault, const char* const boardName, float* const batteryVoltage, float* const pitch, float* const roll, float* const yaw, const RxBase::RxPacket* const rcData)
+WifiConfig::WifiConfig(const Settings::Row* const settings, const uint32_t settingsCount, const bool* const loadedDefault, const char* const boardName, float* const batteryVoltage, float* const pitch, float* const roll, float* const yaw, const RxBase::RxPacket* const rcData, bool* const calibrateEsc)
 {
   m_settings = settings;
   m_settingsCount = settingsCount;
@@ -53,6 +54,7 @@ WifiConfig::WifiConfig(const Settings::Row* const settings, const uint32_t setti
   m_roll = roll;
   m_yaw = yaw;
   m_rcData = rcData;
+  m_calibrateEsc = calibrateEsc;
 }
 
 
@@ -148,6 +150,7 @@ WifiConfig::startWifiConfigurator()
   
   //Forms
   server.on(STR_FORM_SAVE, HTTP_POST, [this](){handleSave();});
+  server.on(STR_FORM_ESC, HTTP_POST, [this](){handleEscCalibration();});
 
   //Shared files
   server.on(STR_FILE_CSS, HTTP_GET, [this](){sendSharedFile(STR_TEXT_CSS, STYLE_CSS);});
@@ -227,6 +230,10 @@ WifiConfig::sendPage(const Page page)
       {
         sendGroup(static_cast<Settings::Group>(group));
       }
+    }
+    if (Page::CALIBRATION == page)
+    {
+      sendText(*m_calibrateEsc ? ESC_PENDING : ESC_REQUEST);
     }
   }
   sendText(PAGE_FOOTER);
@@ -492,6 +499,31 @@ WifiConfig::handleSave()
     }
     Monitor::eventf(MonitorSource::CONFIGURATOR, "%s updated: %.*f", row->key, static_cast<int>(row->decimals), shown);
   }
+
+  server.sendHeader(STR_LOCATION, backPath);
+  server.send(303);
+  m_dataUpdated = true;
+}
+
+
+/**
+* @brief    Request or cancel ESC calibration at the next power-up.
+* @note     A request must confirm the propellers are removed. Any other value of "calibrate" cancels.
+*/
+void
+WifiConfig::handleEscCalibration()
+{
+  const bool request = server.arg("calibrate").equals("1");
+  const char* const backPath = PAGES[static_cast<uint32_t>(Page::CALIBRATION)].path;
+
+  if (request && !server.arg("props").equals("on"))
+  {
+    sendNotSaved("propellers were not confirmed removed.", backPath);
+    return;
+  }
+
+  *m_calibrateEsc = request;
+  Monitor::event(MonitorSource::CONFIGURATOR, request ? "ESC calibration requested for next power-up" : "ESC calibration request cancelled");
 
   server.sendHeader(STR_LOCATION, backPath);
   server.send(303);

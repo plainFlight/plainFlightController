@@ -81,11 +81,12 @@ LedcServo::LedcServo(const uint8_t pwmPin, RefreshRate refreshRate, const uint32
 
 
 /**
-* @brief  Constructor for LedcServo class. 
+* @brief  Attaches the output to its pin.
+* @param  startPulses  When false, the output is attached but sends no pulses until setTimerTicks() is called.
 * @return True upon initialisation success.
 */
 bool 
-LedcServo::begin()
+LedcServo::begin(const bool startPulses)
 {
   bool success = ledcAttach(m_pwmPin, m_refreshRate, LEDC_BIT_RESOLUTION);
 
@@ -97,7 +98,11 @@ LedcServo::begin()
   }
   else
   {
-    setTimerTicks(m_defaultTimerTicks);
+    if (startPulses)
+    {
+      setTimerTicks(m_defaultTimerTicks);
+    }
+    //Otherwise the duty stays at 0 from ledcAttach(), so no pulses are sent until setTimerTicks() is called
     return true;
   }  
 }

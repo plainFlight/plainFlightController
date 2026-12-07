@@ -55,7 +55,7 @@ class LedcServo : public Utilities
     LedcServo() = default;
     LedcServo(const uint8_t pwmPin, const RefreshRate refreshRate, const uint32_t initialMicroSeconds, const bool extendTravelLimits);
     LedcServo(const uint8_t pwmPin, const RefreshRate refreshRate, const uint32_t initialMicroSeconds, const bool extendTravelLimits, const bool isReversed);
-    bool begin();
+    bool begin(const bool startPulses = true);
     void setTimerTicks(const uint32_t requiredTicks);
     void debug() const;
     bool hasFaulted() const;

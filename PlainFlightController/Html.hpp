@@ -150,6 +150,40 @@ class Html
       </form>
 )rawliteral";
 
+    //ESC calibration on the Calibration page. ESC_REQUEST is sent when no request is pending, ESC_PENDING when one is
+    static constexpr char ESC_REQUEST[] PROGMEM = R"rawliteral(
+      <form action="/ESC" method="POST">
+        <fieldset>
+          <legend>ESC Calibration</legend>
+          <div class="group">
+            <p class="p1">Sets the throttle range of every ESC. At the next power-up every motor output goes to full throttle
+              for a few seconds, then to minimum. Unplug USB, then connect the flight battery. The request is cleared
+              at that power-up, so calibration runs once.</p>
+            <p class="p1"><label><input type="checkbox" name="props" value="on" required> Propellers removed</label></p>
+            <input type="hidden" name="calibrate" value="1">
+            <div class="btn-row">
+              <button type="submit" class="action-btn active esc-btn">Calibrate at next power-up</button>
+            </div>
+          </div>
+        </fieldset>
+      </form>
+)rawliteral";
+
+    static constexpr char ESC_PENDING[] PROGMEM = R"rawliteral(
+      <form action="/ESC" method="POST">
+        <fieldset>
+          <legend>ESC Calibration</legend>
+          <div class="group">
+            <p class="notice">ESC calibration will run at the next power-up. Remove the propellers, unplug USB, then connect the flight battery.</p>
+            <input type="hidden" name="calibrate" value="0">
+            <div class="btn-row">
+              <button type="submit" class="action-btn active esc-btn">Cancel calibration</button>
+            </div>
+          </div>
+        </fieldset>
+      </form>
+)rawliteral";
+
     /**
     * @brief  One setting, filled with snprintf(): label, label, key, value, min, max, step, label.
     * @note   Each number is printed with the setting's decimal places, so its argument is a pair: decimals, value.
@@ -629,6 +663,14 @@ class Html
         box-shadow: 0 5px 15px rgba(230, 126, 0, 0.3);
       }
 
+      .esc-btn {
+        padding: 0 16px;
+        font-size: 16px;
+      }
+
+      .esc-btn.active {
+        background-color: #c0392b;
+      }
 )rawliteral";
 
     //Served as /app.js
@@ -665,6 +707,10 @@ class Html
       function initFieldset(fieldset) {
         const saveBtn = fieldset.querySelector(".save-btn");
         const resetBtn = fieldset.querySelector(".reset-btn");
+
+        if (!saveBtn) {
+          return;   // Not a settings group, e.g. ESC calibration
+        }
 
         resetBtn.addEventListener("click", () => {
           if (resetBtn.disabled) 

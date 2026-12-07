@@ -42,6 +42,7 @@ class Configurator
     void operate();
     bool readConfig();
     bool writeConfig();
+    bool consumeEscCalibrationRequest();
 
     PIDF::Gains const * const getPitchGains() const {return &m_fileData.gains.pitch;};
     PIDF::Gains const * const getRollGains() const {return &m_fileData.gains.roll;};
@@ -76,6 +77,7 @@ class Configurator
   private:
     static constexpr char KEY_SCHEMA[] = "Schema";
     static constexpr char KEY_BOARD[] = "Board";
+    static constexpr char KEY_CALIBRATE_ESC[] = "Calibrate ESC";
     static constexpr uint32_t BOARD_NAME_SIZE = InternalConfig::BOARD_NAME_MAX_LENGTH + 8U;  //"-", 6 hex digits and the terminator
 
     void applyDefault(const Settings::Row& row);
@@ -139,6 +141,7 @@ class Configurator
     bool m_loadedDefault[SETTINGS_COUNT] = {};   //Settings that were missing or not valid in the file at boot, listed on the web page
 
     char m_boardName[BOARD_NAME_SIZE] = {0};   //Unique board name, built in begin()
+    bool m_calibrateEsc = false;    //ESC calibration requested from the web page, run at the next power-up
     float m_batteryVoltage = 0.0f;
     float m_pitch          = 0.0f;
     float m_roll           = 0.0f;
@@ -146,6 +149,6 @@ class Configurator
     RxBase::RxPacket m_rcData = {true, true, {0}};
 
     //Objects
-    WifiConfig wifi = WifiConfig(m_settings, SETTINGS_COUNT, m_loadedDefault, m_boardName, &m_batteryVoltage, &m_pitch, &m_roll, &m_yaw, &m_rcData);
+    WifiConfig wifi = WifiConfig(m_settings, SETTINGS_COUNT, m_loadedDefault, m_boardName, &m_batteryVoltage, &m_pitch, &m_roll, &m_yaw, &m_rcData, &m_calibrateEsc);
     FileSystem fileSys;
 };
