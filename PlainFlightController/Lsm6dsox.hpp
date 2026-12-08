@@ -53,6 +53,12 @@ class Lsm6dsox
     static constexpr uint8_t CTRL3_C                = 0x12U;
     static constexpr uint8_t CTRL4_C                = 0x13U;
     static constexpr uint8_t CTRL6_C                = 0x15U;
+    static constexpr uint8_t CTRL9_XL               = 0x18U;
+    //CTRL9_XL: DEN_X/Y/Z kept at their reset value of 1 (0xE0), plus I3C_disable (bit 1).
+    //The datasheet recommends disabling I3C when it is not used.
+    static constexpr uint8_t CTRL9_XL_I3C_DISABLE   = 0xE2U;
+    static constexpr uint8_t FUNC_CFG_ACCESS        = 0x01U;
+    static constexpr uint8_t USER_REGISTER_BANK     = 0x00U;  //FUNC_CFG_ACCESS value that selects the normal registers.
     static constexpr uint8_t OUT_TEMP_L             = 0x20U;
     //CTRL3_C items & settings...
     static constexpr uint8_t SW_RESET               = 0x01U;  //Self-clearing.
