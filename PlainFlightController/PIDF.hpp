@@ -46,15 +46,17 @@ class PIDF
 
     static constexpr int64_t PIDF_MAX_LIMIT         = 10000;  //This is just to limit the maximum PIDF output
 
-    PIDF(){};
+    PIDF(PIDF::Gains const * const gains):m_gains(gains){};
     ~PIDF(){};
-    int32_t pidfController(const int32_t setPoint, const int32_t actualPoint, const Gains* const gains);
+    int32_t pidfController(const int32_t setPoint, const int32_t actualPoint);
     int32_t getPidError();
     void setPGain(int32_t pGain);
     void setIGain(int32_t iGain);
     void setDGain(int32_t dGain);
     void setFGain(int32_t fGain);
     void iTermReset();
+    void iTermDisable(){m_iTermIsEnabled = false;}
+    void iTermEnable(){m_iTermIsEnabled = true;}
 
     /**
     * @brief  Set point from the most recent pidfController() call.
@@ -108,6 +110,7 @@ class PIDF
     static constexpr int64_t I_WIND_UP_LIMIT        = 1000000;
     static constexpr int64_t D_WIND_UP_LIMIT        = 500000;
 
+    PIDF::Gains const * const m_gains;
     uint32_t m_kP;
     uint32_t m_kI;
     uint32_t m_kD;
@@ -122,5 +125,6 @@ class PIDF
     int64_t m_pidTerm = 0;
     int64_t m_iGainWindUp = I_WIND_UP_LIMIT;
     int64_t m_dTermMaxLimit = D_WIND_UP_LIMIT;
+    bool m_iTermIsEnabled = true;
 };
 
