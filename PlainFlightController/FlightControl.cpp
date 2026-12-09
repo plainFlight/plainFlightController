@@ -69,6 +69,24 @@ FlightControl::begin()
 
   //Only at power-up: after a restart the ESCs are already powered and armed, so full throttle would spin the motors.
   const bool calibrateEsc = isColdStart() && config.consumeEscCalibrationRequest();
+
+  if (calibrateEsc)
+  {
+    if constexpr(Config::ESP32S3.HAS_NEOPIXEL)
+    {
+      statusLedNeopixel.setSolid(LedSequences::RED);
+    }
+    else
+    {
+      statusLed.setSolid(LedSequences::RED);
+    }
+
+    if constexpr(Config::USE_EXTERNAL_LED)
+    {
+      externLed.setSolid(LedSequences::RED);
+    }
+  }
+
   myModel->startMotors(calibrateEsc);
 
   if constexpr(Config::ESP32S3.HAS_NEOPIXEL)

@@ -709,7 +709,11 @@ class Html
         const resetBtn = fieldset.querySelector(".reset-btn");
 
         if (!saveBtn) {
-          return;   // Not a settings group, e.g. ESC calibration
+          // Not a settings group, e.g. ESC calibration: keep scroll position across reload
+          fieldset.closest("form").addEventListener("submit", () => {
+            sessionStorage.setItem("scrollY", window.scrollY);
+          });
+          return;
         }
 
         resetBtn.addEventListener("click", () => {
