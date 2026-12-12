@@ -67,6 +67,7 @@ class WifiConfig : public Html
     static constexpr uint32_t NAV_BUFF_SIZE = 96U;       //One nav bar button, see Html::NAV_LINK
     static constexpr uint32_t STATUS_BUFF_SIZE = 160U;   //One fixed value on the Status page, see Html::STATUS_ROW
     static constexpr uint32_t STATUS_JSON_SIZE = 256U;   //Live values of the Status page
+    static constexpr uint32_t CHUNK_BUFF_SIZE = 2048U;   //Pieces of a page gathered before each send, see sendChunk()
     //Web server
     static constexpr uint16_t HTTP_PORT = 80U;
     static constexpr BaseType_t HTTPD_CORE = 0;              //With WiFi, away from the flight loop
@@ -125,6 +126,7 @@ class WifiConfig : public Html
     static esp_err_t handlePage(httpd_req_t* const req);
     esp_err_t sendPage(httpd_req_t* const req, const Page page);
     void sendChunk(const char* const text, const size_t length);
+    void sendPiece(const char* const text, const size_t length);
     void sendText(const char* const text);
     void sendNav(const Page page);
     void sendNotice();
@@ -169,4 +171,6 @@ class WifiConfig : public Html
     PageRoute m_pageRoutes[static_cast<uint32_t>(Page::COUNT)] = {};
     httpd_req_t* m_req = nullptr;       //Request being answered in pieces, see sendChunk()
     esp_err_t m_sendResult = ESP_OK;    //ESP_OK until a piece of that reply fails to send
+    char m_chunkBuff[CHUNK_BUFF_SIZE] = {0};    //Pieces of that reply, gathered so they go out in fewer, larger sends
+    size_t m_chunkLength = 0U;
 };

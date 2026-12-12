@@ -319,13 +319,44 @@ WifiConfig::sendPage(httpd_req_t* const req, const Page page)
 
 
 /**
-* @brief    Send one piece of the reply to m_req.
+* @brief    Add one piece to the reply to m_req.
 * @param    text    Text to send.
 * @param    length  Length of text. Zero ends the reply.
-* @note     Once a piece fails, for example because the browser has gone, the rest are not sent.
+* @note     Pieces are gathered in m_chunkBuff and sent when it is full or the reply ends. Each send is a chunk with
+*           its own size line, and Nagle's algorithm is off, so sending every piece as it comes would put a few
+*           dozen small packets on the air for each page.
 */
 void
 WifiConfig::sendChunk(const char* const text, const size_t length)
+{
+  const bool ending = (0U == length);
+
+  if ((0U < m_chunkLength) && (ending || (sizeof(m_chunkBuff) < (m_chunkLength + length))))
+  {
+    sendPiece(m_chunkBuff, m_chunkLength);
+    m_chunkLength = 0U;
+  }
+
+  if (ending || (sizeof(m_chunkBuff) < length))
+  {
+    sendPiece(text, length);
+  }
+  else
+  {
+    (void)memcpy(&m_chunkBuff[m_chunkLength], text, length);
+    m_chunkLength += length;
+  }
+}
+
+
+/**
+* @brief    Send one chunk of the reply to m_req.
+* @param    text    Text to send.
+* @param    length  Length of text. Zero ends the reply.
+* @note     Once a chunk fails, for example because the browser has gone, the rest are not sent.
+*/
+void
+WifiConfig::sendPiece(const char* const text, const size_t length)
 {
   if (ESP_OK == m_sendResult)
   {
