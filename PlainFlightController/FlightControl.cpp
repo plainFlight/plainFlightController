@@ -729,41 +729,37 @@ FlightControl::checkStateChange()
 void
 FlightControl::processPIDF(DemandProcessor::Demands * const demands)
 {
-  demands->pitch = pitchPIDF.pidfController(demands->pitch, static_cast<int32_t>(imuData->sensor.gyro_Y * 100.0f), config.getPitchGains());
-  demands->roll = rollPIDF.pidfController(demands->roll, static_cast<int32_t>(imuData->sensor.gyro_X * 100.0f), config.getRollGains());
+  demands->pitch = pitchPIDF.pidfController(demands->pitch, static_cast<int32_t>(imuData->sensor.gyro_Y * 100.0f));
+  demands->roll = rollPIDF.pidfController(demands->roll, static_cast<int32_t>(imuData->sensor.gyro_X * 100.0f));
   float gyro_Z = imuData->sensor.gyro_Z;
 
   if constexpr(InternalConfig::MODEL_IS_MULTICOPTER)
   {
     //Multicopter only
-    demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f), config.getYawGains());
+    demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f));
   }
   else
   {
     //Fixed wing only
     if constexpr(Config::USE_HEADING_HOLD || Config::USE_AUTO_LAUNCH)
     {
-      if (rc.headingHoldActive() || rc.propHangActive() || (DemandProcessor::FlightState::AUTO_LAUNCH == m_flightState))
+      if (rc.headingHoldActive() || rc.propHangActive())
       {
         //Apply i gain to yaw
-        demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f), config.getYawGains());
+        yawPIDF.iTermEnable();
+        demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f));
+        yawPIDF.iTermDisable();
       }
       else
       {
         //Do not apply i gain to yaw
-        yawPIDF.iTermReset();
-        PIDF::Gains yawGains = *config.getYawGains();
-        yawGains.i = 0;
-        demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f), &yawGains);
+        demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f));
       }
     }
     else
     {
       //Never apply i gain to yaw
-      yawPIDF.iTermReset();
-      PIDF::Gains yawGains = *config.getYawGains();
-      yawGains.i = 0;
-      demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f), &yawGains);
+      demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f));
     }
   }
 }

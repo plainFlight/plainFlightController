@@ -32,31 +32,42 @@
 * @param    gains   Pointer to structure of gains for this PIDF calculation.
 */
 int32_t 
-PIDF::pidfController(const int32_t setPoint, const int32_t actualPoint, const Gains* const gains)
+PIDF::pidfController(const int32_t setPoint, const int32_t actualPoint)
 {
   m_setPoint = setPoint;
   m_error = setPoint - actualPoint;
 
   //P Term calculations
-  m_pTerm = static_cast<int64_t>(m_error) * static_cast<int64_t>(gains->p);
-  m_iTerm += (static_cast<int64_t>(m_error) * static_cast<int64_t>(gains->i)) / I_TERM_DENOMINATOR;
+  m_pTerm = static_cast<int64_t>(m_error) * static_cast<int64_t>(m_gains->p);
 
-  if (abs(m_iTerm) > m_iGainWindUp)
+  if (m_iTermIsEnabled)
   {
-    //Limit iTerm to what we need
-    if(0 > m_iTerm)
+    m_iTerm += (static_cast<int64_t>(m_error) * static_cast<int64_t>(m_gains->i)) / I_TERM_DENOMINATOR;
+
+    if (abs(m_iTerm) > I_WIND_UP_LIMIT)
     {
-      //iTerm gone negative
-      m_iTerm = 0 - m_iGainWindUp;
-    }
-    else
-    {
-      m_iTerm = m_iGainWindUp;
+      //Limit iTerm to what we need
+      m_iTerm = (0 > m_iTerm) ? 0 - I_WIND_UP_LIMIT : I_WIND_UP_LIMIT;
     }
   }
+  else
+  {
+    m_iTerm = 0;
+  }
 
-  //D Term calculations
-  m_dTerm = (static_cast<int64_t>(m_error) - static_cast<int64_t>(m_dLastError)) * static_cast<int64_t>(gains->d);
+  //D term calculations
+  if (0 < m_gains->d)
+  {
+    //Positive D gain gives 'D On Error' calculation - Damps gyro measurement but has side effect of adding Tx stick accelerations.
+    m_dTerm = (static_cast<int64_t>(m_error) - static_cast<int64_t>(m_dLastError)) * static_cast<int64_t>(m_gains->d);
+    m_dLastError = static_cast<int64_t>(m_error);
+  }
+  else
+  {
+    //Negative D gain gives 'D On Measurement' calculation - Damps gyro measurement only.
+    m_dTerm = (static_cast<int64_t>(actualPoint) - static_cast<int64_t>(m_dLastError)) * static_cast<int64_t>(m_gains->d);
+    m_dLastError = static_cast<int64_t>(actualPoint); 
+  }
 
   if (abs(m_dTerm) > m_dTermMaxLimit)
   {
@@ -69,11 +80,9 @@ PIDF::pidfController(const int32_t setPoint, const int32_t actualPoint, const Ga
     {
       m_dTerm = m_dTermMaxLimit;
     }
-  }
+  } 
 
-  m_dLastError = static_cast<int64_t>(m_error);   
-
-  m_fTerm = static_cast<int64_t>(setPoint * gains->ff);
+  m_fTerm = static_cast<int64_t>(setPoint * m_gains->ff);
 
   //Sum PID terms
   m_pidTerm =  (m_pTerm + m_iTerm + m_dTerm + m_fTerm) / PIDF_TERM_DENOMINATOR; 
