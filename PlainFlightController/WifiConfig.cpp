@@ -206,15 +206,60 @@ WifiConfig::stopWifiConfigurator()
 
 
 /**
-* @brief  Informs caller when new data has been captured.
-* @return true when a value has been updated.
+* @brief  Stores the values of a form saved on the web page, if one is waiting.
+* @return true when values have been stored, so the settings file needs writing.
+* @note   Called from loop(), so a form's values all change between two loops and never while a loop uses them.
 */
 bool 
 WifiConfig::hasUpdatedData()
 {
-  const bool updated = m_dataUpdated;
-  m_dataUpdated = false;
-  return updated;
+  SaveState expected = SaveState::PENDING;
+
+  if (!m_saveState.compare_exchange_strong(expected, SaveState::APPLYING))
+  {
+    return false;
+  }
+
+  applySave();
+  m_saveState.store(SaveState::IDLE);
+  return true;
+}
+
+
+/**
+* @brief  Store each value of the saved form in m_saveBody.
+* @note   saveForm() has checked every value, so none is refused here.
+*/
+void
+WifiConfig::applySave()
+{
+  const char* key = m_saveBody;
+
+  for (uint32_t i = 0U; i < m_savePairs; i++)
+  {
+    const char* const value = key + strlen(key) + 1U;
+    char reason[REASON_BUFF_SIZE] = {0};
+    float shown = 0.0f;
+    const Settings::Row* const row = checkArg(key, value, &shown, reason, sizeof(reason));
+
+    if (nullptr != row)
+    {
+      if (nullptr != row->storage.uintValue)
+      {
+        *row->storage.uintValue = Settings::toStoredUint(shown, row->scale);
+      }
+      else if (nullptr != row->storage.intValue)
+      {
+        *row->storage.intValue = Settings::toStoredInt(shown, row->scale);
+      }
+      else
+      {
+        *row->storage.floatValue = Settings::toStoredFloat(shown, row->scale);
+      }
+      Monitor::eventf(MonitorSource::CONFIGURATOR, "%s updated: %.*f", row->key, static_cast<int>(row->decimals), shown);
+    }
+    key = value + strlen(value) + 1U;
+  }
 }
 
 
@@ -631,7 +676,7 @@ WifiConfig::sendRedirect(httpd_req_t* const req)
 
 
 /**
-* @brief    Answer a form. Saving is not available in this build, so the reply says nothing was saved.
+* @brief    Answer a form saved on the web page.
 * @param    req  The request. user_ctx holds the WifiConfig.
 * @return   ESP_OK when the reply was sent.
 */
@@ -639,7 +684,235 @@ esp_err_t
 WifiConfig::handleSave(httpd_req_t* const req)
 {
   WifiConfig* const self = static_cast<WifiConfig*>(req->user_ctx);
-  return self->sendNotSaved(req, "saving is not available in this build.", self->pagePathOf(nullptr));
+  return self->saveForm(req);
+}
+
+
+/**
+* @brief    Check a saved form and have loop() store its values.
+* @param    req  The request being answered.
+* @return   ESP_OK when the reply was sent.
+* @note     Nothing is stored unless every value sent is valid. The reply sends the browser back to the page
+*           of the first setting sent, or explains why nothing was saved.
+* @note     Runs in the web server's task, which answers one request at a time.
+*/
+esp_err_t
+WifiConfig::saveForm(httpd_req_t* const req)
+{
+  const size_t length = req->content_len;
+
+  if (0U == length)
+  {
+    return sendNotSaved(req, "no settings were sent.", pagePathOf(nullptr));
+  }
+
+  if (sizeof(m_saveBody) <= length)
+  {
+    return sendNotSaved(req, "too much was sent.", pagePathOf(nullptr));    //The web server discards what was not read
+  }
+
+  if (!receiveForm(req, length))
+  {
+    return ESP_FAIL;    //The browser has gone or stopped sending, so the web server closes the connection
+  }
+
+  const uint32_t pairs = splitForm(length);
+  const char* const backPath = pagePathOf(findRow(m_saveBody));    //The first key starts the buffer
+
+  if (0U == pairs)
+  {
+    return sendNotSaved(req, "a setting sent is not known.", backPath);
+  }
+
+  const char* key = m_saveBody;
+  for (uint32_t i = 0U; i < pairs; i++)
+  {
+    const char* const value = key + strlen(key) + 1U;
+    char reason[REASON_BUFF_SIZE] = {0};
+    float shown = 0.0f;
+
+    if (nullptr == checkArg(key, value, &shown, reason, sizeof(reason)))
+    {
+      return sendNotSaved(req, reason, backPath);
+    }
+    key = value + strlen(value) + 1U;
+  }
+
+  m_savePairs = pairs;
+  if (!handOverSave())
+  {
+    return sendNotSaved(req, "the flight controller is not in the configurator, check the arm switch is off.", backPath);
+  }
+
+  (void)httpd_resp_set_status(req, STR_HTTP_303);
+  (void)httpd_resp_set_hdr(req, STR_LOCATION, backPath);
+  return httpd_resp_send(req, nullptr, 0);
+}
+
+
+/**
+* @brief    Read the body of a saved form into m_saveBody.
+* @param    req     The request being answered.
+* @param    length  Length of the body, less than the size of m_saveBody.
+* @return   True when the whole body was read.
+* @note     A body can arrive in more than one piece, so reading goes on until all of it is in.
+*/
+bool
+WifiConfig::receiveForm(httpd_req_t* const req, const size_t length)
+{
+  size_t received = 0U;
+
+  while (received < length)
+  {
+    const int n = httpd_req_recv(req, &m_saveBody[received], length - received);
+
+    if (n <= 0)
+    {
+      return false;   //Timed out, or the connection closed
+    }
+    received += static_cast<size_t>(n);
+  }
+  return true;
+}
+
+
+/**
+* @brief    Split the form in m_saveBody into keys and values, and decode them.
+* @param    length  Length of the form, less than the size of m_saveBody.
+* @return   Number of keys, or 0 when a part of the form has no '='.
+* @note     A form is sent as key=value&key=value, with a space sent as '+' and other characters as %xx.
+*           Each '&' and the first '=' of each part become terminators, so the buffer then holds key, value,
+*           key, value... as strings one after another. Decoding only ever shortens the text, so it is done in place.
+* @note     %00 is left as it is, so an encoded terminator cannot cut a key or value short.
+*/
+uint32_t
+WifiConfig::splitForm(const size_t length)
+{
+  uint32_t pairs = 0U;
+  bool hasValue = false;
+  size_t out = 0U;
+
+  for (size_t in = 0U; in <= length; in++)
+  {
+    const char c = (in < length) ? m_saveBody[in] : '&';    //The end closes the last part
+
+    if ('&' == c)
+    {
+      m_saveBody[out++] = '\0';
+      if (!hasValue)
+      {
+        return 0U;
+      }
+      pairs++;
+      hasValue = false;
+    }
+    else if (('=' == c) && !hasValue)
+    {
+      m_saveBody[out++] = '\0';
+      hasValue = true;
+    }
+    else if ('+' == c)
+    {
+      m_saveBody[out++] = ' ';
+    }
+    else if (('%' == c) && ((in + 2U) < length) && (0 < hexByte(&m_saveBody[in + 1U])))
+    {
+      m_saveBody[out++] = static_cast<char>(hexByte(&m_saveBody[in + 1U]));
+      in += 2U;
+    }
+    else
+    {
+      m_saveBody[out++] = c;
+    }
+  }
+  return pairs;
+}
+
+
+/**
+* @brief    The value of two hexadecimal digits, as sent after a % in a form.
+* @param    text  The two digits, upper or lower case.
+* @return   0 to 255, or -1 when either character is not a hexadecimal digit.
+*/
+int32_t
+WifiConfig::hexByte(const char* const text)
+{
+  int32_t value = 0;
+
+  for (uint32_t i = 0U; (i < 2U) && (0 <= value); i++)
+  {
+    const char c = text[i];
+
+    if (('0' <= c) && (c <= '9'))
+    {
+      value = (value * 16) + (c - '0');
+    }
+    else if (('A' <= c) && (c <= 'F'))
+    {
+      value = (value * 16) + (c - 'A') + 10;
+    }
+    else if (('a' <= c) && (c <= 'f'))
+    {
+      value = (value * 16) + (c - 'a') + 10;
+    }
+    else
+    {
+      value = -1;
+    }
+  }
+  return value;
+}
+
+
+/**
+* @brief    Hand the checked form in m_saveBody to loop(), and wait until loop() has stored its values.
+* @return   True when the values were stored. False when loop() did not take the form within SAVE_WAIT_MS, for
+*           example while the arm switch is on, as Configurator::operate() then does not run. The form is then withdrawn.
+* @note     m_saveState says who may use m_saveBody: this task when IDLE, loop() once it has made it APPLYING.
+*           Whichever side moves it away from PENDING first wins, so a form is never both stored and withdrawn.
+* @note     Waiting means the page the reply sends the browser to already shows the new values.
+*/
+bool
+WifiConfig::handOverSave()
+{
+  m_saveState.store(SaveState::PENDING);
+
+  const uint32_t start = millis();
+  while ((SaveState::PENDING == m_saveState.load()) && ((millis() - start) < SAVE_WAIT_MS))
+  {
+    vTaskDelay(1);
+  }
+
+  SaveState expected = SaveState::PENDING;
+  if (m_saveState.compare_exchange_strong(expected, SaveState::IDLE))
+  {
+    return false;
+  }
+
+  while (SaveState::IDLE != m_saveState.load())
+  {
+    vTaskDelay(1);    //loop() is storing the values, which takes far less than a tick
+  }
+  return true;
+}
+
+
+/**
+* @brief    Find a setting by its key.
+* @param    key  Key sent by a form.
+* @return   The setting, or nullptr when the key is not known.
+*/
+const Settings::Row*
+WifiConfig::findRow(const char* const key) const
+{
+  for (uint32_t i = 0U; i < m_settingsCount; i++)
+  {
+    if (0 == strcmp(key, m_settings[i].key))
+    {
+      return &m_settings[i];
+    }
+  }
+  return nullptr;
 }
 
 
@@ -653,6 +926,44 @@ WifiConfig::pagePathOf(const Settings::Row* const row) const
 {
   const Page page = (nullptr != row) ? GROUPS[static_cast<uint32_t>(row->group)].page : Page::TUNING;
   return PAGES[static_cast<uint32_t>(page)].path;
+}
+
+
+/**
+* @brief    Check one value sent by a form.
+* @param    key         Key sent.
+* @param    value       Value sent.
+* @param    shown       Receives the value, in the units shown on the page, when it is valid.
+* @param    reason      Receives why the value is not valid.
+* @param    reasonSize  Size of the reason buffer.
+* @return   The setting the value is for, or nullptr when the value is not valid.
+* @note     The reason does not repeat the text sent, so the reply cannot carry markup from the request.
+*/
+const Settings::Row*
+WifiConfig::checkArg(const char* const key, const char* const value, float* const shown, char* const reason, const size_t reasonSize) const
+{
+  const Settings::Row* const row = findRow(key);
+
+  if (nullptr == row)
+  {
+    (void)snprintf(reason, reasonSize, "a setting sent is not known.");
+    return nullptr;
+  }
+
+  if (!Settings::parseValue(value, shown))
+  {
+    (void)snprintf(reason, reasonSize, "%s is not a number.", row->key);
+    return nullptr;
+  }
+
+  if (!Settings::isInRange(*shown, row->min, row->max))
+  {
+    const int decimals = static_cast<int>(row->decimals);
+    (void)snprintf(reason, reasonSize, "%s = %g is outside %.*f to %.*f.", row->key, static_cast<double>(*shown), decimals, row->min, decimals, row->max);
+    return nullptr;
+  }
+
+  return row;
 }
 
 

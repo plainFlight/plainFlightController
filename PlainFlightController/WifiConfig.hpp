@@ -23,6 +23,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <esp_http_server.h>
@@ -58,6 +59,16 @@ class WifiConfig : public Html
       SERV_CLIENT
     };
 
+    /**
+    * @brief  Where a saved form is between the web server's task and loop(), see handOverSave().
+    */
+    enum class SaveState : uint32_t
+    {
+      IDLE = 0U,    //No form waiting
+      PENDING,      //A checked form is waiting in m_saveBody for loop()
+      APPLYING      //loop() is storing its values
+    };
+
     // Set these to your desired credentials. The network name is SSID_PREFIX followed by the board name.
     static constexpr char SSID_PREFIX[] = "PlainFlight-";
     static constexpr uint32_t SSID_SIZE = 33U;    //32 characters at most, and the terminator
@@ -68,10 +79,12 @@ class WifiConfig : public Html
     static constexpr uint32_t STATUS_BUFF_SIZE = 160U;   //One fixed value on the Status page, see Html::STATUS_ROW
     static constexpr uint32_t STATUS_JSON_SIZE = 256U;   //Live values of the Status page
     static constexpr uint32_t CHUNK_BUFF_SIZE = 2048U;   //Pieces of a page gathered before each send, see sendChunk()
+    static constexpr uint32_t SAVE_BODY_SIZE = 256U;     //A saved form, see saveForm(). The largest group needs about 100
+    static constexpr uint32_t SAVE_WAIT_MS = 250U;       //Time loop() has to take a saved form, see handOverSave()
     //Web server
     static constexpr uint16_t HTTP_PORT = 80U;
     static constexpr BaseType_t HTTPD_CORE = 0;              //With WiFi, away from the flight loop
-    static constexpr size_t HTTPD_STACK_SIZE = 8192U;
+    static constexpr size_t HTTPD_STACK_SIZE = 8192U;        //Testing shows this could safely be reduced to 6144U without issue.
     static constexpr uint16_t HTTPD_MAX_SOCKETS = 10U;       //lwIP has 16 sockets: httpd keeps 3 for itself and DNS uses 1
     static constexpr uint16_t HTTPD_MAX_URI_HANDLERS = 20U;  //17 are registered
     //Captive portal detection paths, each redirected to the Tuning page
@@ -108,6 +121,7 @@ class WifiConfig : public Html
     static constexpr char STR_CACHE_ONE_HOUR[] = "max-age=3600";
     static constexpr char STR_HTTP_204[] = "204 No Content";
     static constexpr char STR_HTTP_302[] = "302 Found";
+    static constexpr char STR_HTTP_303[] = "303 See Other";
     static constexpr char STR_HTTP_400[] = "400 Bad Request";
     static constexpr char STR_ESP_TUNING_URL[] = "http://192.168.4.1/tuning";
 
@@ -143,6 +157,14 @@ class WifiConfig : public Html
     static esp_err_t sendRedirect(httpd_req_t* const req);
     //Forms methods
     static esp_err_t handleSave(httpd_req_t* const req);
+    esp_err_t saveForm(httpd_req_t* const req);
+    bool receiveForm(httpd_req_t* const req, const size_t length);
+    uint32_t splitForm(const size_t length);
+    static int32_t hexByte(const char* const text);
+    bool handOverSave();
+    void applySave();
+    const Settings::Row* findRow(const char* const key) const;
+    const Settings::Row* checkArg(const char* const key, const char* const value, float* const shown, char* const reason, const size_t reasonSize) const;
     const char* pagePathOf(const Settings::Row* const row) const;
     esp_err_t sendNotSaved(httpd_req_t* const req, const char* const reason, const char* const backPath);
     //Methods for handling live updates
@@ -156,7 +178,6 @@ class WifiConfig : public Html
     const bool* m_loadedDefault;
     const char* m_boardName;
     WifiState m_state = WifiState::START;
-    bool m_dataUpdated = false;
     float* m_batteryVoltage;
     float* m_pitch;
     float* m_roll;
@@ -173,4 +194,7 @@ class WifiConfig : public Html
     esp_err_t m_sendResult = ESP_OK;    //ESP_OK until a piece of that reply fails to send
     char m_chunkBuff[CHUNK_BUFF_SIZE] = {0};    //Pieces of that reply, gathered so they go out in fewer, larger sends
     size_t m_chunkLength = 0U;
+    char m_saveBody[SAVE_BODY_SIZE] = {0};    //Saved form, split into key, value, key, value... by splitForm()
+    uint32_t m_savePairs = 0U;                //Number of keys in m_saveBody
+    std::atomic<SaveState> m_saveState{SaveState::IDLE};    //Who may use m_saveBody, see handOverSave()
 };
