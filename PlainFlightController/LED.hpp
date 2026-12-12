@@ -33,7 +33,7 @@
 */
 class LedSequences
 {
-  private: 
+  public:
     struct Colour
     {
       uint8_t red;
@@ -50,6 +50,10 @@ class LedSequences
     static constexpr Colour WHITE     = {255, 255, 255};
     static constexpr Colour NO_COLOUR = {0, 0, 0};
 
+      LedSequences(){};
+      ~LedSequences(){};
+
+  private: 
     struct LedState 
     {
       uint32_t duration;
@@ -131,10 +135,6 @@ class LedSequences
       {&FAILSAFE[0],      sizeof(FAILSAFE)/8U},  
       {&AUTO_LAUNCH[0],   sizeof(AUTO_LAUNCH)/8U},    
     };
-
-    public:
-      LedSequences(){};
-      ~LedSequences(){};
 };
 
 
@@ -191,6 +191,16 @@ class Led : public LedSequences
       const bool state = (m_sinkLed) ? !sequences[m_playSequence].led[m_idx].state : sequences[m_playSequence].led[m_idx].state;
       gpio_set_level(static_cast<gpio_num_t>(m_ledPin), state);
     }
+
+    /**
+    * @brief  Shows one colour and leaves it on, outside any sequence.
+    * @param  colour  A single-colour LED is on for any colour other than NO_COLOUR.
+    */
+    virtual void setSolid(const Colour& colour)
+    {
+      const bool on = (0U != colour.red) || (0U != colour.green) || (0U != colour.blue);
+      gpio_set_level(static_cast<gpio_num_t>(m_ledPin), m_sinkLed ? !on : on);
+    }
 };
 
 
@@ -219,6 +229,22 @@ class LedNeopixel : public Led
                   sequences[m_playSequence].led[m_idx].colour.red, 
                   sequences[m_playSequence].led[m_idx].colour.green,
                   sequences[m_playSequence].led[m_idx].colour.blue);
+      }
+    }
+
+    /**
+    * @brief  Shows one colour and leaves it on, outside any sequence.
+    * @param  colour  A single-colour LED is on for any colour other than NO_COLOUR.
+    */
+    virtual void setSolid(const Colour& colour) override
+    {
+      if constexpr(Config::ESP32S3.SWAP_NEOPIXEL_RGB_TO_GRB)
+      {
+        rgbLedWrite(m_ledPin, colour.green, colour.red, colour.blue);
+      }
+      else
+      {
+        rgbLedWrite(m_ledPin, colour.red, colour.green, colour.blue);
       }
     }
 };

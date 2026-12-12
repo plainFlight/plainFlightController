@@ -26,6 +26,21 @@
 #include "Monitor.hpp"
 
 
+static constexpr uint32_t WARM_START_MARKER = 0x57524D53U;   //A value unlikely to be found in memory at power-up
+RTC_NOINIT_ATTR static uint32_t warmStartMarker;             //Kept through a restart, random after a power-up
+
+/**
+* @brief  Detects whether the board has just been powered up.
+* @return True after a power-up, false after a restart (software, watchdog or panic).
+* @note   Sets the marker, so it must be called only once per boot.
+*/
+static bool isColdStart()
+{
+  const bool cold = (WARM_START_MARKER != warmStartMarker);
+  warmStartMarker = WARM_START_MARKER;
+  return cold;
+}
+
 
 /**
 * @brief  Starts the flight control process  
@@ -43,7 +58,36 @@ FlightControl::begin()
     Serial.println(InternalConfig::SOFTWARE_VERSION);
   }
 
-  myModel->begin(); //Sets the models servo/esc/pass-through outputs 
+  myModel->begin(); //Sets the models servo/pass-through outputs, motor outputs stay silent until startMotors()
+
+  if (!config.begin())
+  {
+    Serial.println("Config not ok! rebooting...");
+    delay(3000);
+    ESP.restart();
+  }
+
+  //Only at power-up: after a restart the ESCs are already powered and armed, so full throttle would spin the motors.
+  const bool calibrateEsc = isColdStart() && config.consumeEscCalibrationRequest();
+
+  if (calibrateEsc)
+  {
+    if constexpr(Config::ESP32S3.HAS_NEOPIXEL)
+    {
+      statusLedNeopixel.setSolid(LedSequences::RED);
+    }
+    else
+    {
+      statusLed.setSolid(LedSequences::RED);
+    }
+
+    if constexpr(Config::USE_EXTERNAL_LED)
+    {
+      externLed.setSolid(LedSequences::RED);
+    }
+  }
+
+  myModel->startMotors(calibrateEsc);
 
   if constexpr(Config::ESP32S3.HAS_NEOPIXEL)
   {
@@ -70,13 +114,6 @@ FlightControl::begin()
   }
   else
   {
-    if (!config.begin())
-    {
-      Serial.println("Config not ok! rebooting...");
-      delay(3000);
-      ESP.restart();
-    }    
-
     Serial.print("Board: ");
     Serial.println(config.getBoardName());
 

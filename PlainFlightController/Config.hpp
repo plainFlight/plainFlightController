@@ -206,11 +206,6 @@ class Config
   // When true, travel is extended to 0.8–2.2 ms.
   static constexpr bool EXTEND_SERVO_TRAVEL_RANGE            = true;
 
-  // Set to true to actively run the ESC calibration routine on next boot.
-  // CAUTION: Remove all propellers before calibrating ESCs!
-  // Set back to false after calibration is complete.
-  static constexpr bool CALIBRATE_ESC                        = false;
-
 
   //==========================================================================
   // SECTION 7: FEATURE FLAGS

@@ -100,17 +100,28 @@ public:
   ~ModelBase(){};
 
   /**
-    * @brief  Initialises servos and motors
+    * @brief  Initialises servos and motors. Motor outputs send no pulses until startMotors() is called.
+    * @note   All outputs are attached here in output order, which sets the LEDC channel pairing.
     */
   virtual void begin()
   {
     for (uint8_t i=0U; i<m_totalOutputs; i++)
     {
-      outputs[i].begin();
+      const bool isMotor = (i >= m_modelConfig.numberServos) && (i < (m_modelConfig.numberServos + m_modelConfig.numberMotors));
+      outputs[i].begin(!isMotor);
     }
+  }
 
-    if constexpr(Config::CALIBRATE_ESC)
+  /**
+    * @brief  Starts the motor outputs at minimum throttle, or calibrates the ESCs first.
+    * @param  calibrateEsc  When true, every motor output is held at full throttle, then set to minimum, and the board halts.
+    */
+  void startMotors(const bool calibrateEsc)
+  {
+    if (calibrateEsc)
     {
+      Serial.println("ESC calibration: full throttle.");
+
       for (uint8_t i=0U; i<m_modelConfig.numberMotors; i++)
       {
         motorAt(i).setTimerTicks(motorAt(i).getMaxTimerTicks());
@@ -123,8 +134,13 @@ public:
         motorAt(i).setTimerTicks(motorAt(i).getMinTimerTicks());
       }
 
-      Serial.println("Calibration complete. Disable CALIBRATE_ESC setting in Config.hpp.");
+      Serial.println("ESC calibration complete. Power cycle the board.");
       while(1);
+    }
+
+    for (uint8_t i=0U; i<m_modelConfig.numberMotors; i++)
+    {
+      motorAt(i).setTimerTicks(motorAt(i).getDefaultTimerTicks());
     }
   }
 

@@ -167,6 +167,8 @@ Configurator::readConfig()
         rewrite = true;
       }
 
+      m_calibrateEsc = constDoc[KEY_CALIBRATE_ESC] | false;
+
       //decode file data
       for (uint32_t i = 0U; i < SETTINGS_COUNT; i++)
       {
@@ -216,6 +218,7 @@ Configurator::writeConfig()
  
   jsonDoc[KEY_SCHEMA] = Settings::SCHEMA;
   jsonDoc[KEY_BOARD] = m_boardName;
+  jsonDoc[KEY_CALIBRATE_ESC] = m_calibrateEsc;
 
   String jsonString = "";
   serializeJson(jsonDoc, jsonString);
@@ -228,6 +231,34 @@ Configurator::writeConfig()
 
   Monitor::event(MonitorSource::CONFIGURATOR, "Failed to write Json to file");
   return false;
+}
+
+
+/**
+* @brief  Takes a pending ESC calibration request and clears it from the settings file.
+* @return True when a request was pending and the file now has it cleared, so calibration may run.
+* @note   Called before the motor outputs start, so a calibration cut short by a power loss does not repeat.
+*         When the file cannot be written the request is kept and calibration does not run, as it would
+*         otherwise run at every power-up.*/
+bool
+Configurator::consumeEscCalibrationRequest()
+{
+  if (!m_calibrateEsc)
+  {
+    return false;
+  }
+
+  m_calibrateEsc = false;
+
+  if (!writeConfig())
+  {
+    m_calibrateEsc = true;
+    Monitor::event(MonitorSource::CONFIGURATOR, "ESC calibration request could not be cleared, calibration not run");
+    return false;
+  }
+
+  Monitor::event(MonitorSource::CONFIGURATOR, "ESC calibration request cleared, calibrating");
+  return true;
 }
 
 
