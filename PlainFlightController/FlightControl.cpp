@@ -26,6 +26,21 @@
 #include "Monitor.hpp"
 
 
+static constexpr uint32_t WARM_START_MARKER = 0x57524D53U;   //A value unlikely to be found in memory at power-up
+RTC_NOINIT_ATTR static uint32_t warmStartMarker;             //Kept through a restart, random after a power-up
+
+/**
+* @brief  Detects whether the board has just been powered up.
+* @return True after a power-up, false after a restart (software, watchdog or panic).
+* @note   Sets the marker, so it must be called only once per boot.
+*/
+static bool isColdStart()
+{
+  const bool cold = (WARM_START_MARKER != warmStartMarker);
+  warmStartMarker = WARM_START_MARKER;
+  return cold;
+}
+
 
 /**
 * @brief  Starts the flight control process  
@@ -43,7 +58,36 @@ FlightControl::begin()
     Serial.println(InternalConfig::SOFTWARE_VERSION);
   }
 
-  myModel->begin(); //Sets the models servo/esc/pass-through outputs 
+  myModel->begin(); //Sets the models servo/pass-through outputs, motor outputs stay silent until startMotors()
+
+  if (!config.begin())
+  {
+    Serial.println("Config not ok! rebooting...");
+    delay(3000);
+    ESP.restart();
+  }
+
+  //Only at power-up: after a restart the ESCs are already powered and armed, so full throttle would spin the motors.
+  const bool calibrateEsc = isColdStart() && config.consumeEscCalibrationRequest();
+
+  if (calibrateEsc)
+  {
+    if constexpr(Config::ESP32S3.HAS_NEOPIXEL)
+    {
+      statusLedNeopixel.setSolid(LedSequences::RED);
+    }
+    else
+    {
+      statusLed.setSolid(LedSequences::RED);
+    }
+
+    if constexpr(Config::USE_EXTERNAL_LED)
+    {
+      externLed.setSolid(LedSequences::RED);
+    }
+  }
+
+  myModel->startMotors(calibrateEsc);
 
   if constexpr(Config::ESP32S3.HAS_NEOPIXEL)
   {
@@ -70,13 +114,6 @@ FlightControl::begin()
   }
   else
   {
-    if (!config.begin())
-    {
-      Serial.println("Config not ok! rebooting...");
-      delay(3000);
-      ESP.restart();
-    }    
-
     Serial.print("Board: ");
     Serial.println(config.getBoardName());
 
@@ -704,41 +741,37 @@ FlightControl::processPIDF(DemandProcessor::Demands * const demands)
   pitchGains.d = throttleAttenuation(demands->throttle, pitchGains.d, pitchGains.dTPA);
 
   //Calculate PIDs for each axis.
-  demands->pitch = pitchPIDF.pidfController(demands->pitch, static_cast<int32_t>(imuData->sensor.gyro_Y * 100.0f), &pitchGains);
-  demands->roll = rollPIDF.pidfController(demands->roll, static_cast<int32_t>(imuData->sensor.gyro_X * 100.0f), &rollGains);
+  demands->pitch = pitchPIDF.pidfController(demands->pitch, static_cast<int32_t>(imuData->sensor.gyro_Y * 100.0f));
+  demands->roll = rollPIDF.pidfController(demands->roll, static_cast<int32_t>(imuData->sensor.gyro_X * 100.0f));
   float gyro_Z = imuData->sensor.gyro_Z;
 
   if constexpr(InternalConfig::MODEL_IS_MULTICOPTER)
   {
     //Multicopter only
-    demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f), config.getYawGains());
+    demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f));
   }
   else
   {
     //Fixed wing only
     if constexpr(Config::USE_HEADING_HOLD || Config::USE_AUTO_LAUNCH)
     {
-      if (rc.headingHoldActive() || rc.propHangActive() || (DemandProcessor::FlightState::AUTO_LAUNCH == m_flightState))
+      if (rc.headingHoldActive() || rc.propHangActive())
       {
         //Apply i gain to yaw
-        demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f), config.getYawGains());
+        yawPIDF.iTermEnable();
+        demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f));
+        yawPIDF.iTermDisable();
       }
       else
       {
         //Do not apply i gain to yaw
-        yawPIDF.iTermReset();
-        PIDF::Gains yawGains = *config.getYawGains();
-        yawGains.i = 0;
-        demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f), &yawGains);
+        demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f));
       }
     }
     else
     {
       //Never apply i gain to yaw
-      yawPIDF.iTermReset();
-      PIDF::Gains yawGains = *config.getYawGains();
-      yawGains.i = 0;
-      demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f), &yawGains);
+      demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f));
     }
   }
 }

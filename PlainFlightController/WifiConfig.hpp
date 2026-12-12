@@ -40,7 +40,7 @@
 class WifiConfig : public Html
 {
   public:
-    WifiConfig(const Settings::Row* const settings, const uint32_t settingsCount, const bool* const loadedDefault, const char* const boardName, float* const batteryVoltage, float* const pitch, float* const roll, float* const yaw, const RxBase::RxPacket* const rcData);
+    WifiConfig(const Settings::Row* const settings, const uint32_t settingsCount, const bool* const loadedDefault, const char* const boardName, float* const batteryVoltage, float* const pitch, float* const roll, float* const yaw, const RxBase::RxPacket* const rcData, bool* const calibrateEsc);
     static void setBuildIdentity(const char* const text);
     void doWiFiStateMachine();
     bool startWifiConfigurator();
@@ -82,6 +82,7 @@ class WifiConfig : public Html
     static constexpr char STR_PAGE_FAVICON[] = "/favicon.ico";
     //Forms
     static constexpr char STR_FORM_SAVE[] = "/SAVE";
+    static constexpr char STR_FORM_ESC[] = "/ESC";
     //Shared files
     static constexpr char STR_FILE_CSS[] = "/style.css";
     static constexpr char STR_FILE_JS[] = "/app.js";
@@ -113,6 +114,7 @@ class WifiConfig : public Html
     void handleNotFound();
     //Forms methods
     void handleSave();
+    void handleEscCalibration();
     const Settings::Row* findRow(const String& key) const;
     const char* pagePathOf(const Settings::Row* const row) const;
     const Settings::Row* checkArg(const int32_t index, float* const shown, char* const reason, const size_t reasonSize);
@@ -133,6 +135,7 @@ class WifiConfig : public Html
     float* m_roll;
     float* m_yaw;
     const RxBase::RxPacket* m_rcData;
+    bool* m_calibrateEsc;
     inline static const char* s_buildIdentity = "";    //Shown on the Status page when not empty, see setBuildIdentity()
 
     //Objects

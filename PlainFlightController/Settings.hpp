@@ -38,7 +38,7 @@ namespace Settings
   *         Adding a key does not need a new version.
   *         A file with no "Schema" key is schema 0, which has the same keys and units as schema 1.
   */
-  static constexpr uint32_t SCHEMA = 1U;
+  static constexpr uint32_t SCHEMA = 2U;
 
   /**
   * @brief  The groups of settings, each shown on the web page as one fieldset with its own Save button.
