@@ -24,8 +24,8 @@
 #pragma once
 
 #include <WiFi.h>
-#include <WebServer.h>
 #include <DNSServer.h>
+#include <esp_http_server.h>
 #include "Html.hpp"
 #include "Settings.hpp"
 #include "RxBase.hpp"
@@ -66,6 +66,13 @@ class WifiConfig : public Html
     static constexpr uint32_t REASON_BUFF_SIZE = 96U;    //Why a save was refused
     static constexpr uint32_t NAV_BUFF_SIZE = 96U;       //One nav bar button, see Html::NAV_LINK
     static constexpr uint32_t STATUS_BUFF_SIZE = 160U;   //One fixed value on the Status page, see Html::STATUS_ROW
+    static constexpr uint32_t STATUS_JSON_SIZE = 256U;   //Live values of the Status page
+    //Web server
+    static constexpr uint16_t HTTP_PORT = 80U;
+    static constexpr BaseType_t HTTPD_CORE = 0;              //With WiFi, away from the flight loop
+    static constexpr size_t HTTPD_STACK_SIZE = 8192U;
+    static constexpr uint16_t HTTPD_MAX_SOCKETS = 10U;       //lwIP has 16 sockets: httpd keeps 3 for itself and DNS uses 1
+    static constexpr uint16_t HTTPD_MAX_URI_HANDLERS = 20U;  //17 are registered
     //Captive portal detection paths, each redirected to the Tuning page
     static constexpr const char* PORTAL_ROOTS[] = {
       "/generate_204",
@@ -98,10 +105,26 @@ class WifiConfig : public Html
     static constexpr char STR_LOCATION[] = "Location";
     static constexpr char STR_CACHE_CONTROL[] = "Cache-Control";
     static constexpr char STR_CACHE_ONE_HOUR[] = "max-age=3600";
+    static constexpr char STR_HTTP_204[] = "204 No Content";
+    static constexpr char STR_HTTP_302[] = "302 Found";
+    static constexpr char STR_HTTP_400[] = "400 Bad Request";
     static constexpr char STR_ESP_TUNING_URL[] = "http://192.168.4.1/tuning";
 
+    /**
+    * @brief  What a page's request handler needs: the configurator and which page to send.
+    */
+    struct PageRoute
+    {
+      WifiConfig* self;
+      Page page;
+    };
+
     //Methods
-    void sendPage(const Page page);
+    void registerUri(const char* const path, const httpd_method_t method, esp_err_t (*const handler)(httpd_req_t* r), void* const context);
+    static esp_err_t onSocketOpen(httpd_handle_t hd, int sockfd);
+    static esp_err_t handlePage(httpd_req_t* const req);
+    esp_err_t sendPage(httpd_req_t* const req, const Page page);
+    void sendChunk(const char* const text, const size_t length);
     void sendText(const char* const text);
     void sendNav(const Page page);
     void sendNotice();
@@ -109,19 +132,21 @@ class WifiConfig : public Html
     void sendRow(const Settings::Row& row);
     void sendStatus();
     void sendStatusRow(const char* const label, const char* const value);
-    void sendSharedFile(const char* const contentType, const char* const content);
-    void handleRoot();
-    void handleNotFound();
+    static esp_err_t handleFavicon(httpd_req_t* const req);
+    static esp_err_t handleCss(httpd_req_t* const req);
+    static esp_err_t handleJs(httpd_req_t* const req);
+    static esp_err_t sendSharedFile(httpd_req_t* const req, const char* const contentType, const char* const content);
+    static esp_err_t handleRoot(httpd_req_t* const req);
+    static esp_err_t handleNotFound(httpd_req_t* const req, httpd_err_code_t error);
+    static esp_err_t sendRedirect(httpd_req_t* const req);
     //Forms methods
-    void handleSave();
-    void handleEscCalibration();
-    const Settings::Row* findRow(const String& key) const;
+    static esp_err_t handleSave(httpd_req_t* const req);
     const char* pagePathOf(const Settings::Row* const row) const;
-    const Settings::Row* checkArg(const int32_t index, float* const shown, char* const reason, const size_t reasonSize);
-    void sendNotSaved(const char* const reason, const char* const backPath);
+    esp_err_t sendNotSaved(httpd_req_t* const req, const char* const reason, const char* const backPath);
     //Methods for handling live updates
-    void handleModelUpdates();
-    void handleStatusUpdates();
+    static esp_err_t handleModelUpdates(httpd_req_t* const req);
+    static esp_err_t handleStatusUpdates(httpd_req_t* const req);
+    bool buildStatusJson(char* const json, const uint32_t size) const;
 
     //Variables
     const Settings::Row* m_settings;
@@ -140,5 +165,8 @@ class WifiConfig : public Html
 
     //Objects
     DNSServer dnsServer;
-    WebServer server = WebServer(80);
+    httpd_handle_t m_httpd = nullptr;
+    PageRoute m_pageRoutes[static_cast<uint32_t>(Page::COUNT)] = {};
+    httpd_req_t* m_req = nullptr;       //Request being answered in pieces, see sendChunk()
+    esp_err_t m_sendResult = ESP_OK;    //ESP_OK until a piece of that reply fails to send
 };
