@@ -167,6 +167,7 @@ WifiConfig::startWifiConfigurator()
   
   //Forms
   registerUri(STR_FORM_SAVE, HTTP_POST, handleSave, this);
+  registerUri(STR_FORM_ESC, HTTP_POST, handleEscCalibration, this);
 
   //Shared files
   registerUri(STR_FILE_CSS, HTTP_GET, handleCss, nullptr);
@@ -221,7 +222,15 @@ WifiConfig::hasUpdatedData()
     return false;
   }
 
-  applySave();
+  if (m_escForm)
+  {
+    *m_calibrateEsc = m_escRequest;
+    Monitor::event(MonitorSource::CONFIGURATOR, m_escRequest ? "ESC calibration requested for next power-up" : "ESC calibration request cancelled");
+  }
+  else
+  {
+    applySave();
+  }
   m_saveState.store(SaveState::IDLE);
   return true;
 }
@@ -740,6 +749,81 @@ WifiConfig::saveForm(httpd_req_t* const req)
   }
 
   m_savePairs = pairs;
+  m_escForm = false;
+  if (!handOverSave())
+  {
+    return sendNotSaved(req, "the flight controller is not in the configurator, check the arm switch is off.", backPath);
+  }
+
+  (void)httpd_resp_set_status(req, STR_HTTP_303);
+  (void)httpd_resp_set_hdr(req, STR_LOCATION, backPath);
+  return httpd_resp_send(req, nullptr, 0);
+}
+
+
+/**
+* @brief    Answer the ESC calibration form on the Calibration page.
+* @param    req  The request. user_ctx holds the WifiConfig.
+* @return   ESP_OK when the reply was sent.
+*/
+esp_err_t
+WifiConfig::handleEscCalibration(httpd_req_t* const req)
+{
+  WifiConfig* const self = static_cast<WifiConfig*>(req->user_ctx);
+  return self->escForm(req);
+}
+
+
+/**
+* @brief    Request or cancel ESC calibration at the next power-up, and have loop() store it.
+* @param    req  The request being answered.
+* @return   ESP_OK when the reply was sent.
+* @note     A request must confirm the propellers are removed. Any other value of "calibrate" cancels.
+* @note     Runs in the web server's task, which answers one request at a time.
+*/
+esp_err_t
+WifiConfig::escForm(httpd_req_t* const req)
+{
+  const char* const backPath = PAGES[static_cast<uint32_t>(Page::CALIBRATION)].path;
+  const size_t length = req->content_len;
+
+  if ((0U == length) || (sizeof(m_saveBody) <= length))
+  {
+    return sendNotSaved(req, "the request was not understood.", backPath);
+  }
+
+  if (!receiveForm(req, length))
+  {
+    return ESP_FAIL;    //The browser has gone or stopped sending, so the web server closes the connection
+  }
+
+  bool request = false;
+  bool propsRemoved = false;
+  const uint32_t pairs = splitForm(length);
+  const char* key = m_saveBody;
+
+  for (uint32_t i = 0U; i < pairs; i++)
+  {
+    const char* const value = key + strlen(key) + 1U;
+
+    if (0 == strcmp(key, "calibrate"))
+    {
+      request = (0 == strcmp(value, "1"));
+    }
+    else if (0 == strcmp(key, "props"))
+    {
+      propsRemoved = (0 == strcmp(value, "on"));
+    }
+    key = value + strlen(value) + 1U;
+  }
+
+  if (request && !propsRemoved)
+  {
+    return sendNotSaved(req, "propellers were not confirmed removed.", backPath);
+  }
+
+  m_escForm = true;
+  m_escRequest = request;
   if (!handOverSave())
   {
     return sendNotSaved(req, "the flight controller is not in the configurator, check the arm switch is off.", backPath);

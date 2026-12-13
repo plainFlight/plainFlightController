@@ -87,7 +87,7 @@ class WifiConfig : public Html
     static constexpr BaseType_t HTTPD_CORE = 0;              //With WiFi, away from the flight loop
     static constexpr size_t HTTPD_STACK_SIZE = 8192U;        //Testing shows this could safely be reduced to 6144U without issue.
     static constexpr uint16_t HTTPD_MAX_SOCKETS = 10U;       //lwIP has 16 sockets: httpd keeps 3 for itself and DNS uses 1
-    static constexpr uint16_t HTTPD_MAX_URI_HANDLERS = 20U;  //17 are registered
+    static constexpr uint16_t HTTPD_MAX_URI_HANDLERS = 20U;  //18 are registered
     //Captive portal detection paths, each redirected to the Tuning page
     static constexpr const char* PORTAL_ROOTS[] = {
       "/generate_204",
@@ -159,6 +159,8 @@ class WifiConfig : public Html
     static esp_err_t sendRedirect(httpd_req_t* const req);
     //Forms methods
     static esp_err_t handleSave(httpd_req_t* const req);
+    static esp_err_t handleEscCalibration(httpd_req_t* const req);
+    esp_err_t escForm(httpd_req_t* const req);
     esp_err_t saveForm(httpd_req_t* const req);
     bool receiveForm(httpd_req_t* const req, const size_t length);
     uint32_t splitForm(const size_t length);
@@ -200,6 +202,8 @@ class WifiConfig : public Html
     size_t m_chunkLength = 0U;
     char m_saveBody[SAVE_BODY_SIZE] = {0};    //Saved form, split into key, value, key, value... by splitForm()
     uint32_t m_savePairs = 0U;                //Number of keys in m_saveBody
+    bool m_escForm = false;                   //The waiting form is an ESC calibration request, see escForm()
+    bool m_escRequest = false;                //Its value: true requests calibration, false cancels it
     std::atomic<SaveState> m_saveState{SaveState::IDLE};    //Who may use m_saveBody, see handOverSave()
     std::atomic<uint32_t> m_liveDataMs{0U};                 //millis() when loop() last updated the live values, see doWiFiStateMachine()
 };
