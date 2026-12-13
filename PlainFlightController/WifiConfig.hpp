@@ -81,6 +81,7 @@ class WifiConfig : public Html
     static constexpr uint32_t CHUNK_BUFF_SIZE = 2048U;   //Pieces of a page gathered before each send, see sendChunk()
     static constexpr uint32_t SAVE_BODY_SIZE = 256U;     //A saved form, see saveForm(). The largest group needs about 100
     static constexpr uint32_t SAVE_WAIT_MS = 250U;       //Time loop() has to take a saved form, see handOverSave()
+    static constexpr uint32_t LIVE_DATA_MAX_AGE_MS = 250U;   //Older live values are not sent, see liveDataIsFresh()
     //Web server
     static constexpr uint16_t HTTP_PORT = 80U;
     static constexpr BaseType_t HTTPD_CORE = 0;              //With WiFi, away from the flight loop
@@ -123,6 +124,7 @@ class WifiConfig : public Html
     static constexpr char STR_HTTP_302[] = "302 Found";
     static constexpr char STR_HTTP_303[] = "303 See Other";
     static constexpr char STR_HTTP_400[] = "400 Bad Request";
+    static constexpr char STR_HTTP_503[] = "503 Service Unavailable";
     static constexpr char STR_ESP_TUNING_URL[] = "http://192.168.4.1/tuning";
 
     /**
@@ -171,6 +173,8 @@ class WifiConfig : public Html
     static esp_err_t handleModelUpdates(httpd_req_t* const req);
     static esp_err_t handleStatusUpdates(httpd_req_t* const req);
     bool buildStatusJson(char* const json, const uint32_t size) const;
+    bool liveDataIsFresh() const;
+    static esp_err_t sendNoLiveData(httpd_req_t* const req);
 
     //Variables
     const Settings::Row* m_settings;
@@ -197,4 +201,5 @@ class WifiConfig : public Html
     char m_saveBody[SAVE_BODY_SIZE] = {0};    //Saved form, split into key, value, key, value... by splitForm()
     uint32_t m_savePairs = 0U;                //Number of keys in m_saveBody
     std::atomic<SaveState> m_saveState{SaveState::IDLE};    //Who may use m_saveBody, see handOverSave()
+    std::atomic<uint32_t> m_liveDataMs{0U};                 //millis() when loop() last updated the live values, see doWiFiStateMachine()
 };

@@ -102,6 +102,7 @@ WifiConfig::doWiFiStateMachine()
     {
       //serviceWifiConfigurator();
       dnsServer.processNextRequest();
+      m_liveDataMs.store(millis());    //loop() has just updated the live values, see liveDataIsFresh()
       break;  
     } 
   }
@@ -1003,6 +1004,11 @@ WifiConfig::handleModelUpdates(httpd_req_t* const req)
 {
   const WifiConfig* const self = static_cast<const WifiConfig*>(req->user_ctx);
 
+  if (!self->liveDataIsFresh())
+  {
+    return sendNoLiveData(req);
+  }
+  
   constexpr uint8_t BUFF_SIZE = 96U;
   char json[BUFF_SIZE] = {0};
 
@@ -1037,6 +1043,11 @@ WifiConfig::handleStatusUpdates(httpd_req_t* const req)
 {
   const WifiConfig* const self = static_cast<const WifiConfig*>(req->user_ctx);
   char json[STATUS_JSON_SIZE] = {0};
+
+  if (!self->liveDataIsFresh())
+  {
+    return sendNoLiveData(req);
+  }
 
   if (!self->buildStatusJson(json, sizeof(json)))
   {
@@ -1074,4 +1085,30 @@ WifiConfig::buildStatusJson(char* const json, const uint32_t size) const
   }
 
   return (0 <= n) && (static_cast<uint32_t>(n) < size);
+}
+
+
+/**
+* @brief    Whether loop() has updated the live values recently.
+* @return   True when the last update is less than LIVE_DATA_MAX_AGE_MS old.
+* @note     loop() stops updating them when it leaves the configurator, for example while the arm switch is on.
+*/
+bool
+WifiConfig::liveDataIsFresh() const
+{
+  return (millis() - m_liveDataMs.load()) < LIVE_DATA_MAX_AGE_MS;
+}
+
+
+/**
+* @brief    Reply that there are no live values, so the page shows its "No live data" notice.
+* @param    req  The request.
+* @return   ESP_OK when the reply was sent.
+*/
+esp_err_t
+WifiConfig::sendNoLiveData(httpd_req_t* const req)
+{
+  (void)httpd_resp_set_status(req, STR_HTTP_503);
+  (void)httpd_resp_set_type(req, STR_TEXT_PLAIN);
+  return httpd_resp_send(req, "No live data", HTTPD_RESP_USE_STRLEN);
 }
