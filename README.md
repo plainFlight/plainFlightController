@@ -25,15 +25,15 @@ As standard PlainFlight has the following specifications:
 | Actuators     | 6 servos and 2 motors. |
 | Actuators Refresh | 50Hz, 100Hz, 150Hz, 200Hz, 250Hz, 300Hz, 350Hz, Oneshot125 2KHz, (Or custom with modification).|
 | Motors | Direct or differential thrust. |
-| Radio Protocols | Sbus, IBus, Spektrum SRXL2 & (CRSF with battery & GPS telemetry on Main). |
+| Radio Protocols | Sbus, IBus, Spektrum SRXL2 & CRSF (CRSF with battery & GPS telemetry). |
 | Channel Pass Through | Direct Tx channels to spare PWM outputs (on Main). |
 | Battery Monitor | 1-3s Lipo as standard, actively reduces power to motor when voltage drops below a defined threshold.|
 | Failsafe | Automatic transition to self levelled mode with user defined failsafe flight trims and cuts throttle.|
 | LED | Flight mode indication.|
 | Target| Seeed Studio XIAO ESP32-S3. Waveshare ESP32-S3 Tiny or Zero, or any suitable ESP32-S3 board.|
-| IMU | MPU6050. |
+| IMU | MPU6050 or LSM6DSOX.|
 | Control Loop | Stable 1KHz.|
-| WiFi/Web Configurator | Configure gains with your smart device or PC. |
+| WiFi/Web Configurator | Configure gains and more with your smart device or PC. |
 | GPS | CASIC & UBLOX M6/M7/M8/M9/M10 for telemetry purposes only (on Main). |
 
 ## Hardware:
