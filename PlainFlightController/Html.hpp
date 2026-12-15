@@ -943,7 +943,7 @@ class Html
 
       let lastStatusMs = Date.now();
 
-      // The board stops answering while it is out of the configurator, for example while the arm switch is on
+      // The board replies 503 while it is out of the configurator, for example while the arm switch is on
       function showStaleStatus() {
         const stale = (Date.now() - lastStatusMs) > 1500;
 
