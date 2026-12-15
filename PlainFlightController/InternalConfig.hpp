@@ -116,6 +116,9 @@ static constexpr HardwareSerial* resolveUart(SerialPort port)
       
   static constexpr bool TELEMETRY_ACTIVE = (Config::TELEMETRY_TYPE != TelemetryType::NONE);
 
+  static_assert(!Config::USE_BATTERY_TELEMETRY || TELEMETRY_ACTIVE,
+    "Configuration Error: USE_BATTERY_TELEMETRY needs TELEMETRY_TYPE other than NONE.");
+
   static constexpr HardwareSerial* const GNSS_UART = resolveUart(Config::GNSS_SERIAL_PORT);
 
   // Serial port conflict check of the only two-UART clash possible.
