@@ -65,6 +65,15 @@ class Configurator
     void updateBatteryVoltage(const float batteryVoltage) {m_batteryVoltage = batteryVoltage;};
     void updateImuAngles(const float pitch, const float roll, const float yaw) {m_pitch = pitch; m_roll = roll; m_yaw = yaw;};
     void updateRcData(RxBase::RxPacket const * const rcData) {m_rcData = *rcData;};
+    int32_t getPitchMaxPTerm(){return m_gainExtent.pitch.pGain.max;}
+    int32_t getPitchMinPTerm(){return m_gainExtent.pitch.pGain.min;}
+    int32_t getPitchMaxDTerm(){return m_gainExtent.pitch.dGain.max;}
+    int32_t getPitchMinDTerm(){return m_gainExtent.pitch.dGain.min;}
+    int32_t getRollMaxPTerm(){return m_gainExtent.roll.pGain.max;}
+    int32_t getRollMinPTerm(){return m_gainExtent.roll.pGain.min;}
+    int32_t getRollMaxDTerm(){return m_gainExtent.roll.dGain.max;}
+    int32_t getRollMinDTerm(){return m_gainExtent.roll.dGain.min;}
+    
 
     /**
     * @brief  Sets the build identity shown on the Status page, for example a git hash.
@@ -75,6 +84,25 @@ class Configurator
     static void setBuildIdentity(const char* const text){WifiConfig::setBuildIdentity(text);};
 
   private:
+    //The following structures are used to store the limits of gains.
+    struct Limits
+    {
+      int32_t min{};
+      int32_t max{};
+    };
+
+    struct GainLimits
+    {
+      Limits pGain;
+      Limits dGain;
+    };
+
+    struct AxisLimits
+    {
+      GainLimits pitch;
+      GainLimits roll;
+    };
+
     static constexpr char KEY_SCHEMA[] = "Schema";
     static constexpr char KEY_BOARD[] = "Board";
     static constexpr char KEY_CALIBRATE_ESC[] = "Calibrate ESC";
@@ -82,6 +110,7 @@ class Configurator
 
     void applyDefault(const Settings::Row& row);
     bool readSetting(const Settings::Row& row, JsonVariantConst fileValue);
+    void calculateGainLimits();
 
     //Rates are limited to below the gyro range, see InternalConfig::MAX_RATE_DEGS_SECOND
     static constexpr float MAX_RATE = static_cast<float>(InternalConfig::MAX_RATE_DEGS_SECOND);
@@ -151,6 +180,7 @@ class Configurator
     float m_roll           = 0.0f;
     float m_yaw            = 0.0f;
     RxBase::RxPacket m_rcData = {true, true, {0}};
+    AxisLimits m_gainExtent = {0};
 
     //Objects
     WifiConfig wifi = WifiConfig(m_settings, SETTINGS_COUNT, m_loadedDefault, m_boardName, &m_batteryVoltage, &m_pitch, &m_roll, &m_yaw, &m_rcData, &m_calibrateEsc);

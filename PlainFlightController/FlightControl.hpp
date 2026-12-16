@@ -168,7 +168,7 @@ class FlightControl : public Utilities
     void calcAutoLaunchParameters(FileSystem::AutoLaunch const * const autoLaunch);
     void checkStateChange();
     void processPIDF(DemandProcessor::Demands * const demands);
-    int32_t throttleAttenuation(const int32_t throttle, const int32_t dGain, const float attenuation);
+    int32_t throttleAttenuation(const int32_t throttle, const float attenuation, const int32_t gain, const int32_t gainMin, const int32_t gainMax);
 
     //Objects
     Led statusLed = Led(Config::ESP32S3.LED_ON_BOARD, Config::ESP32S3.SINK_ONBOARD_LED);

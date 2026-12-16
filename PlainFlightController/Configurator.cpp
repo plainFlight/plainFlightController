@@ -59,6 +59,7 @@ Configurator::begin()
     {
       //File exists so get configuration data
       ok = readConfig();
+      calculateGainLimits();
       return (ok) ? true : false;
     }
     else
@@ -83,6 +84,7 @@ Configurator::begin()
         Monitor::event(MonitorSource::CONFIGURATOR, "Wrote Config.");
       }
 
+      calculateGainLimits();
       //File data successfully written, no need to read as we wrote defaults which will be used in main program.
       return true;
     }
@@ -369,4 +371,22 @@ Configurator::readSetting(const Settings::Row& row, JsonVariantConst fileValue)
                     row.key, static_cast<double>(value) / row.scale, decimals, row.min, decimals, row.max, decimals, row.defaultValue);
     return true;
   }
+}
+
+
+/**
+* @brief  Calculates p & d min/max gain limits from settings table.
+* @note   These are used for gain throttle point adjustments.
+*/
+void 
+Configurator::calculateGainLimits()
+{
+  m_gainExtent.pitch.pGain.min = static_cast<int32_t>(m_settings[0].min * m_settings[0].scale);
+  m_gainExtent.pitch.pGain.max = static_cast<int32_t>(m_settings[0].max * m_settings[0].scale);  
+  m_gainExtent.pitch.dGain.min = static_cast<int32_t>(m_settings[2].min * m_settings[2].scale);
+  m_gainExtent.pitch.dGain.max = static_cast<int32_t>(m_settings[2].max * m_settings[2].scale);
+  m_gainExtent.roll.pGain.min = static_cast<int32_t>(m_settings[4].min * m_settings[4].scale);
+  m_gainExtent.roll.pGain.max = static_cast<int32_t>(m_settings[4].max * m_settings[4].scale);
+  m_gainExtent.roll.dGain.min = static_cast<int32_t>(m_settings[6].min * m_settings[6].scale);
+  m_gainExtent.roll.dGain.max = static_cast<int32_t>(m_settings[6].max * m_settings[6].scale);  
 }

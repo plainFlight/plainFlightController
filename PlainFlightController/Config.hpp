@@ -66,7 +66,7 @@ class Config
 
   // Select the physical ESP32S3 board in use.
   // Available options (defined in BoardConfig.hpp): XIAO, ZERO, TINY, WSMC
-  static constexpr BoardConfig::Board ESP32S3                = BoardConfig::ZERO;
+  static constexpr BoardConfig::Board ESP32S3                = BoardConfig::XIAO;
 
   // Select the IMU in use.
   // Available options (selected from available classes) : Mpu6050, Lsm6dsox.
@@ -78,7 +78,7 @@ class Config
   // Receiver options (CommonTypes.hpp): CRSF, SBUS, IBUS, SRXL2
   //==========================================================================
 
-  static constexpr ReceiverType RECEIVER_TYPE                = ReceiverType::CRSF;
+  static constexpr ReceiverType RECEIVER_TYPE                = ReceiverType::SBUS;
   static constexpr SerialPort   RECEIVER_SERIAL_PORT         = SerialPort::SERIAL_PORT_1;
 
   // TELEMETRY_TYPE:
