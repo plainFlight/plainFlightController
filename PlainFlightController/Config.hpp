@@ -66,6 +66,17 @@ class Config
 
   // Select the physical ESP32S3 board in use.
   // Available options (defined in BoardConfig.hpp): XIAO, ZERO, TINY, WSMC
+  // A board not listed can be defined here instead. Name only the pins it has, in the order
+  // they appear in BoardConfig::Board; any pin left out is PIN_NONE, any option left out is false.
+  //   static constexpr BoardConfig::Board ESP32S3 =
+  //   {
+  //     .NAME = "MYBRD",
+  //     .OUTPUT_1 = 1U, .OUTPUT_2 = 2U, .OUTPUT_3 = 3U, .OUTPUT_4 = 4U,
+  //     .LED_ON_BOARD = 21U, .I2C_SDA = 9U, .I2C_SCL = 10U,
+  //     .SERIAL_PORT_1_RX = 44U, .SERIAL_PORT_1_TX = 43U,
+  //     .BATTERY_ADC = 5U,
+  //     .HAS_NEOPIXEL = true,
+  //   };
   static constexpr BoardConfig::Board ESP32S3                = BoardConfig::ZERO;
 
   // Select the IMU in use.
@@ -157,6 +168,7 @@ class Config
   // Any spare PWM channels not used by the model type can be used as channel pass through from Tx.
   // This can be useful to pass through functions such as under carriage and lights etc.
   // IMPORTANT NOTE: When using SBus if your model configuration uses more than 8 RC channels, then in Sbus.hpp set USE_ALL_18_CHANNELS = true 
+  // Leave the list empty if no pass through channels are needed.
   static constexpr PassThroughStruct PASS_THROUGH_PINS[] =
   {      
     //Output Pin to use,  Rx channel to assign
