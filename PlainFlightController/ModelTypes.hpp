@@ -61,13 +61,31 @@ public:
   {
     // Ensure not too many outputs are declared
     assert(m_totalOutputs <= LedcServo::MAX_LEDC_CHANNELS);
-    // limit on timer numbers is satisfied as we admit only two refresh frequencies
+    // limit on timer numbers is satisfied as we admit only three refresh frequencies
 
     // rearrange channel reverse config values for looped instantiation
     static constexpr bool REVERSE_OUTPUT[LedcServo::MAX_LEDC_CHANNELS] = {
       Config::REVERSE_OUTPUT_1, Config::REVERSE_OUTPUT_2, Config::REVERSE_OUTPUT_3, Config::REVERSE_OUTPUT_4, 
       Config::REVERSE_OUTPUT_5, Config::REVERSE_OUTPUT_6, Config::REVERSE_OUTPUT_7, Config::REVERSE_OUTPUT_8
     };
+
+    // Motors follow the servos in the output order.  A reversed motor idles at full throttle.
+    static_assert([]()
+      {
+        for (uint8_t i = InternalConfig::NUMBER_SERVOS; i <(InternalConfig::NUMBER_SERVOS + InternalConfig::NUMBER_MOTORS); i++)
+        {
+          if (REVERSE_OUTPUT[i])
+          {
+            return false;
+          }
+        }
+        return true;
+      }(),
+      "Configuration Error: a motor is reversed (REVERSE_OUTPUT_n). Motor outputs must not be reversed.");
+
+    // OneShot125 pulses (125-250 us at 2 kHz) are for ESCs and may damage servos.
+    static_assert(Config::SERVO_REFRESH_RATE != LedcServo::RefreshRate::IS_ONESHOT125,
+      "Configuration Error: SERVO_REFRESH_RATE cannot be IS_ONESHOT125.");
 
     for (uint8_t i = 0U; i < m_totalOutputs; i++)
     {

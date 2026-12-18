@@ -51,7 +51,10 @@ class ReceiverBearer
     static void create(RxBase** outReceiver, ITelemetry** outTelemetry)
     {
       static_assert((Config::RECEIVER_TYPE == ReceiverType::SBUS) || (Config::RECEIVER_TYPE == ReceiverType::CRSF) || (Config::RECEIVER_TYPE == ReceiverType::IBUS) || (Config::RECEIVER_TYPE == ReceiverType::SRXL2),
-      "Configuration Error: Select RECEIVER_TYPE = SBUS, CRSF, IBUS or SRXL2.");
+        "Configuration Error: Select RECEIVER_TYPE = SBUS, CRSF, IBUS or SRXL2.");
+
+      static_assert((Config::RECEIVER_TYPE == ReceiverType::CRSF) || (Config::TELEMETRY_TYPE == TelemetryType::NONE),
+        "Configuration Error: TELEMETRY_TYPE must be NONE. Only CRSF has a telemetry return path.");
       
       if constexpr (Config::RECEIVER_TYPE == ReceiverType::CRSF)
       {

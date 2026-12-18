@@ -222,7 +222,7 @@ DemandProcessor::decodeOperatingMode(FlightState* const flightState, FlightState
     if ((CTimer::State::EXPIRED == autoLaunchTimer.getState())        //Timer has expired
       || (abs(m_demand.pitch) > EXIT_AUTO_LAUNCH_VALUE) || (abs(m_demand.roll) > EXIT_AUTO_LAUNCH_VALUE))     //pitch roll sticks were moved
     {
-      //Launch timer has expired so determoine what mode to enter on leaving auto launch.
+      //Launch timer has expired so determine what mode to enter on leaving auto launch.
       if constexpr(InternalConfig::MODEL_IS_FIXED_WING)
       {
         demandedFlightState = getDemandedFlightModeFixedWing();

@@ -645,7 +645,6 @@ FlightControl::autoLaunchThrottleStateMachine(FileSystem::AutoLaunch const * con
 
       if (CTimer::State::EXPIRED == autoLaunchTimer.getState())
       {
-        //autoLaunchTimer.set(Config::THROTTLE_UP_DURATION_MS); 
         autoLaunchTimer.set(autoLaunch->throttleUpDuration);
         m_autoLaunchState = AutoLaunchState::THROTTLE_UP;
       }
@@ -660,6 +659,9 @@ FlightControl::autoLaunchThrottleStateMachine(FileSystem::AutoLaunch const * con
       if (CTimer::State::EXPIRED == autoLaunchTimer.getState())
       { 
         autoLaunchTimer.set(autoLaunch->climbDuration);
+        //Entering climb out so enable i-gain.
+        pitchPIDF.iTermEnable();
+        rollPIDF.iTermEnable();
         m_autoLaunchState = AutoLaunchState::CLIMB_OUT;
       }
       else
@@ -699,13 +701,21 @@ FlightControl::checkStateChange()
 
     if constexpr(Config::USE_AUTO_LAUNCH)
     {
-      if (DemandProcessor::FlightState::AUTO_LAUNCH == m_flightState)
+      if (DemandProcessor::FlightState::AUTO_LAUNCH == m_lastFlightState)
       {
-        //Auto launch configuration
+        //We have just left auto launch state so ensure i-gain is back on.
+        pitchPIDF.iTermEnable();
+        rollPIDF.iTermEnable();
+      }
+      else if (DemandProcessor::FlightState::AUTO_LAUNCH == m_flightState)
+      {
+        //Auto launch just started so configure start sequence.
         m_autoLaunchState = AutoLaunchState::IDLE_UP;
         FileSystem::AutoLaunch const * const autoLaunch = config.getAutoLaunch();
         calcAutoLaunchParameters(autoLaunch);
         autoLaunchTimer.set(autoLaunch->idleUpDuration);
+        pitchPIDF.iTermDisable();
+        rollPIDF.iTermDisable();
       }
     }
     
