@@ -65,6 +65,15 @@ class Configurator
     void updateBatteryVoltage(const float batteryVoltage) {m_batteryVoltage = batteryVoltage;};
     void updateImuAngles(const float pitch, const float roll, const float yaw) {m_pitch = pitch; m_roll = roll; m_yaw = yaw;};
     void updateRcData(RxBase::RxPacket const * const rcData) {m_rcData = *rcData;};
+    int32_t getPitchMaxPTerm(){return m_gainExtent.pitch.pGain.max;}
+    int32_t getPitchMinPTerm(){return m_gainExtent.pitch.pGain.min;}
+    int32_t getPitchMaxDTerm(){return m_gainExtent.pitch.dGain.max;}
+    int32_t getPitchMinDTerm(){return m_gainExtent.pitch.dGain.min;}
+    int32_t getRollMaxPTerm(){return m_gainExtent.roll.pGain.max;}
+    int32_t getRollMinPTerm(){return m_gainExtent.roll.pGain.min;}
+    int32_t getRollMaxDTerm(){return m_gainExtent.roll.dGain.max;}
+    int32_t getRollMinDTerm(){return m_gainExtent.roll.dGain.min;}
+    
 
     /**
     * @brief  Sets the build identity shown on the Status page, for example a git hash.
@@ -75,6 +84,25 @@ class Configurator
     static void setBuildIdentity(const char* const text){WifiConfig::setBuildIdentity(text);};
 
   private:
+    //The following structures are used to store the limits of gains.
+    struct Limits
+    {
+      int32_t min{};
+      int32_t max{};
+    };
+
+    struct GainLimits
+    {
+      Limits pGain;
+      Limits dGain;
+    };
+
+    struct AxisLimits
+    {
+      GainLimits pitch;
+      GainLimits roll;
+    };
+
     static constexpr char KEY_SCHEMA[] = "Schema";
     static constexpr char KEY_BOARD[] = "Board";
     static constexpr char KEY_CALIBRATE_ESC[] = "Calibrate ESC";
@@ -82,6 +110,7 @@ class Configurator
 
     void applyDefault(const Settings::Row& row);
     bool readSetting(const Settings::Row& row, JsonVariantConst fileValue);
+    void calculateGainLimits();
 
     //Rates are limited to below the gyro range, see InternalConfig::MAX_RATE_DEGS_SECOND
     static constexpr float MAX_RATE = static_cast<float>(InternalConfig::MAX_RATE_DEGS_SECOND);
@@ -100,7 +129,7 @@ class Configurator
     * @note   The web page shows the settings of each group in the order of the rows here.
     */
 
-    static constexpr uint32_t SETTINGS_COUNT = 31U;   //Must equal the number of rows, otherwise compiling fails
+    static constexpr uint32_t SETTINGS_COUNT = 35U;   //Must equal the number of rows, otherwise compiling fails
 
     using Group = Settings::Group;
     const Settings::Row m_settings[SETTINGS_COUNT] = {
@@ -117,6 +146,10 @@ class Configurator
       {"Yaw I",        "I",                     Group::YAW,         &m_fileData.gains.yaw.i,                    50.0f,             0.0f,      500.0f,     0,     1},
       {"Yaw D",        "D",                     Group::YAW,         &m_fileData.gains.yaw.d,                    0.0f,              -200.0f,   200.0f,     0,     10},
       {"Yaw F",        "F",                     Group::YAW,         &m_fileData.gains.yaw.ff,                   10.0f,             0.0f,      50.0f,      0,     1},
+      {"Pitch P-TPA",  "P-Pitch",               Group::TPA,         &m_fileData.gains.pitch.pTPA,               0.0f,              -1.0f,     0.0f,       1,     1},
+      {"Pitch D-TPA",  "D-Pitch",               Group::TPA,         &m_fileData.gains.pitch.dTPA,               0.0f,              0.0f,      1.0f,       1,     1},
+      {"Roll P-TPA",   "P-Roll",                Group::TPA,         &m_fileData.gains.roll.pTPA,                0.0f,              -1.0f,     0.0f,       1,     1},
+      {"Roll D-TPA",   "D-Roll",                Group::TPA,         &m_fileData.gains.roll.dTPA,                0.0f,              0.0f,      1.0f,       1,     1},
       {"Pitch Rate",   "Pitch (deg/s)",         Group::RATES,       &m_fileData.rates.pitch,                    rateDefault(200),  MIN_RATE,  MAX_RATE,   0,     100},
       {"Roll Rate",    "Roll (deg/s)",          Group::RATES,       &m_fileData.rates.roll,                     rateDefault(200),  MIN_RATE,  MAX_RATE,   0,     100},
       {"Yaw Rate",     "Yaw (deg/s)",           Group::RATES,       &m_fileData.rates.yaw,                      rateDefault(150),  MIN_RATE,  MAX_RATE,   0,     100},
@@ -134,8 +167,8 @@ class Configurator
       {"Throttle Time","Ramp Up (s)",           Group::LAUNCH,      &m_fileData.autoLaunch.throttleUpDuration,  3.0f,              1.0f,      5.0f,       0,     1000},
       {"Climb Time",   "Climb (s)",             Group::LAUNCH,      &m_fileData.autoLaunch.climbDuration,       8.0f,              1.0f,      10.0f,      0,     1000},
       {"Climb Angle",  "Climb (degrees)",       Group::LAUNCH,      &m_fileData.autoLaunch.climbAngle,          15.0f,             0.0f,      45.0f,      0,     100},
-      {"Idle Throttle","Idle Throttle (%)",    Group::LAUNCH,      &m_fileData.autoLaunch.idleThrottle,        10.0f,             0.0f,      10.0f,      0,     1},
-      {"Climb Throttle","Climb Throttle (%)",  Group::LAUNCH,      &m_fileData.autoLaunch.climbThrottle,       80.0f,             10.0f,     100.0f,     0,     1},
+      {"Idle Throttle","Idle Throttle (%)",     Group::LAUNCH,      &m_fileData.autoLaunch.idleThrottle,        10.0f,             0.0f,      10.0f,      0,     1},
+      {"Climb Throttle","Climb Throttle (%)",   Group::LAUNCH,      &m_fileData.autoLaunch.climbThrottle,       80.0f,             10.0f,     100.0f,     0,     1},
     };
 
     bool m_loadedDefault[SETTINGS_COUNT] = {};   //Settings that were missing or not valid in the file at boot, listed on the web page
@@ -147,6 +180,7 @@ class Configurator
     float m_roll           = 0.0f;
     float m_yaw            = 0.0f;
     RxBase::RxPacket m_rcData = {true, true, {0}};
+    AxisLimits m_gainExtent = {0};
 
     //Objects
     WifiConfig wifi = WifiConfig(m_settings, SETTINGS_COUNT, m_loadedDefault, m_boardName, &m_batteryVoltage, &m_pitch, &m_roll, &m_yaw, &m_rcData, &m_calibrateEsc);

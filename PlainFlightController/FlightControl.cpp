@@ -738,9 +738,21 @@ FlightControl::checkStateChange()
 */
 void
 FlightControl::processPIDF(DemandProcessor::Demands * const demands)
-{  
-  demands->pitch = pitchPIDF.pidfController(demands->pitch, static_cast<int32_t>(imuData->sensor.gyro_Y * 100.0f));
-  demands->roll = rollPIDF.pidfController(demands->roll, static_cast<int32_t>(imuData->sensor.gyro_X * 100.0f));
+{
+  PIDF::Gains rollGains = *config.getRollGains();
+  PIDF::Gains pitchGains = *config.getPitchGains();
+
+  //Calculate throttle based P gain attenuation.
+  rollGains.p = throttleAttenuation(demands->throttle, rollGains.pTPA, rollGains.p, config.getRollMinPTerm(), config.getRollMaxPTerm());  
+  pitchGains.p = throttleAttenuation(demands->throttle, pitchGains.pTPA, pitchGains.p, config.getPitchMinPTerm(), config.getPitchMaxPTerm());  
+
+  //Calculate throttle based D gain damping.  
+  rollGains.d = throttleAttenuation(demands->throttle, rollGains.dTPA, rollGains.d, config.getRollMinDTerm(), config.getRollMaxDTerm());  
+  pitchGains.d = throttleAttenuation(demands->throttle, pitchGains.dTPA, pitchGains.d, config.getPitchMinDTerm(), config.getPitchMaxDTerm());
+
+  //Calculate PIDs for each axis.
+  demands->pitch = pitchPIDF.pidfController(demands->pitch, static_cast<int32_t>(imuData->sensor.gyro_Y * 100.0f), &pitchGains);
+  demands->roll = rollPIDF.pidfController(demands->roll, static_cast<int32_t>(imuData->sensor.gyro_X * 100.0f), &rollGains);
   float gyro_Z = imuData->sensor.gyro_Z;
 
   if constexpr(InternalConfig::MODEL_IS_MULTICOPTER)
@@ -772,4 +784,26 @@ FlightControl::processPIDF(DemandProcessor::Demands * const demands)
       demands->yaw = yawPIDF.pidfController(demands->yaw, static_cast<int32_t>(gyro_Z * 100.0f));
     }
   }
+}
+
+
+/**
+* @brief Adjust gain on throttle position to assist dampening of speed oscillations.
+* @note  -ve attenuation decreases gain, +ve attenuation increases gain.
+* @param throttle     The demanded throttle.
+* @param attenuation  The damping required as set in configurator.
+* @param gain         The D gain for the axis.
+* @param gainMin      The minimum allowed gain value.
+* @param gainMax      The maximum allowed gain value.
+*/
+int32_t 
+FlightControl::throttleAttenuation(const int32_t throttle, const float attenuation, const int32_t gain, const int32_t gainMin, const int32_t gainMax)
+{
+  constexpr float THROTTLE_FACTOR = 1.0f / static_cast<float>(RxBase::MAX_NORMALISED - RxBase::MIN_NORMALISED);
+
+  const float attenuationCalc = (static_cast<float>(throttle + RxBase::MAX_NORMALISED) * THROTTLE_FACTOR) * static_cast<float>(gain) * attenuation; 
+  auto attenuatedGain = static_cast<int32_t>(std::lround(static_cast<float>(gain) + attenuationCalc));
+  attenuatedGain = constrain(attenuatedGain, gainMin, gainMax);
+
+  return attenuatedGain;
 }

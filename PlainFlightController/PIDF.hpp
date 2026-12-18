@@ -35,6 +35,8 @@ class PIDF
       int32_t i;
       int32_t d;
       int32_t ff;
+      float pTPA;
+      float dTPA;
     };
 
     struct AxisGains
@@ -46,15 +48,12 @@ class PIDF
 
     static constexpr int64_t PIDF_MAX_LIMIT         = 10000;  //This is just to limit the maximum PIDF output
 
-    PIDF(PIDF::Gains const * const gains):m_gains(gains){};
+    PIDF(PIDF::Gains const * const gains):m_defaultGains(gains){};
     ~PIDF(){};
     int32_t pidfController(const int32_t setPoint, const int32_t actualPoint);
+    int32_t pidfController(const int32_t setPoint, const int32_t actualPoint, const Gains* const gains);
     int32_t getPidError();
-    void setPGain(int32_t pGain);
-    void setIGain(int32_t iGain);
-    void setDGain(int32_t dGain);
-    void setFGain(int32_t fGain);
-    void iTermReset();
+    void iTermReset(){m_iTerm = 0;};
     void iTermDisable(){m_iTermIsEnabled = false;}
     void iTermEnable(){m_iTermIsEnabled = true;}
 
@@ -110,7 +109,7 @@ class PIDF
     static constexpr int64_t I_WIND_UP_LIMIT        = 1000000;
     static constexpr int64_t D_WIND_UP_LIMIT        = 500000;
 
-    PIDF::Gains const * const m_gains;
+    PIDF::Gains const * const m_defaultGains;
     uint32_t m_kP;
     uint32_t m_kI;
     uint32_t m_kD;

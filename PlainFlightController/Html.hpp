@@ -72,6 +72,12 @@ class Html
       {"Pitch Gains", Page::TUNING, ""},
       {"Roll Gains", Page::TUNING, ""},
       {"Yaw Gains", Page::TUNING, ""},
+      {"Throttle Point Adjust", Page::TUNING, R"rawliteral(
+              <p class="p1">
+                Recommend use if D gain alone does not stop speed induced oscillation.
+                TPA produces a linear response across entire throttle range.
+                TPA reduces P / increases D as throttle increases.
+              </p>)rawliteral"},
       {"Rates", Page::TUNING, ""},
       {"Max Self Levelled Angles", Page::TUNING, ""},
       {"Levelled Trims", Page::CALIBRATION, R"rawliteral(
