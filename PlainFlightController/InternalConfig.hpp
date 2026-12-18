@@ -27,6 +27,7 @@
 #include "Config.hpp"
 #include "CommonTypes.hpp"
 #include "ChannelValidation.hpp"
+#include "PinValidation.hpp"
 
 /**
  * @namespace InternalConfig
@@ -77,25 +78,25 @@ static constexpr HardwareSerial* resolveUart(SerialPort port)
     }
   }
 
-  static constexpr uint8_t resolveRxPin(SerialPort port)
+  // Pin argument for HardwareSerial::begin(): PIN_NONE becomes -1, which attaches no pin.
+  static constexpr int8_t uartPin(uint8_t pin)
   {
-    switch (port)
-    {
-      case SerialPort::SERIAL_PORT_1: return Config::ESP32S3.SERIAL_PORT_1_RX;
-      case SerialPort::SERIAL_PORT_2: return Config::ESP32S3.SERIAL_PORT_2_RX;
-      default:                        return 0U;
-    }
+    return (pin == BoardConfig::PIN_NONE) ? -1 : static_cast<int8_t>(pin);
   }
 
-  static constexpr uint8_t resolveTxPin(SerialPort port)
+  static constexpr int8_t resolveRxPin(SerialPort port)
   {
-    switch (port)
-    {
-      case SerialPort::SERIAL_PORT_1: return Config::ESP32S3.SERIAL_PORT_1_TX;
-      case SerialPort::SERIAL_PORT_2: return Config::ESP32S3.SERIAL_PORT_2_TX;
-      default:                        return 0U;
-    }
+    return uartPin(PinValidation::boardRxPin(port));
   }
+
+  static constexpr int8_t resolveTxPin(SerialPort port)
+  {
+    return uartPin(PinValidation::boardTxPin(port));
+  }
+
+  // Receivers that never transmit leave their TX pin free.
+  static constexpr int8_t RECEIVER_TX_PIN =
+    PinValidation::RECEIVER_USES_TX ? resolveTxPin(Config::RECEIVER_SERIAL_PORT) : -1;
 
   static constexpr int32_t gyroRateDegsSecond(GyroRate rate)
   {
@@ -191,7 +192,36 @@ static constexpr HardwareSerial* resolveUart(SerialPort port)
     && (std::string_view(Config::ESP32S3.NAME).size() <= BOARD_NAME_MAX_LENGTH),
     "Configuration Error: the board's NAME must be 1 to 8 characters.");
 
-  // Ensure that Monitor is globally enabled if a Monitor is used
+  // Board definition: every pin usable on the ESP32S3, battery on an ADC pin (also covers a board defined in Config.hpp)
+  static_assert(BoardConfig::boardIsValid(Config::ESP32S3),
+    "Configuration Error: the board uses a GPIO the ESP32S3 cannot use for IO, or BATTERY_ADC is not an ADC pin (GPIO1-20).");
+
+  // Pins needed by every build
+  static_assert((Config::ESP32S3.I2C_SDA != BoardConfig::PIN_NONE) && (Config::ESP32S3.I2C_SCL != BoardConfig::PIN_NONE)
+    && (Config::ESP32S3.LED_ON_BOARD != BoardConfig::PIN_NONE) && (Config::ESP32S3.BATTERY_ADC != BoardConfig::PIN_NONE),
+    "Configuration Error: the board must define I2C_SDA, I2C_SCL, LED_ON_BOARD and BATTERY_ADC.");
+
+  // Pins needed by the selected features
+  static_assert(!PinValidation::outputPinIsMissing(),
+    "Configuration Error: SERVO_PINS, MOTOR_PINS or PASS_THROUGH_PINS uses an output this board does not have.");
+  static_assert(!PinValidation::RECEIVER_USES_UART
+    || (PinValidation::boardRxPin(Config::RECEIVER_SERIAL_PORT) != BoardConfig::PIN_NONE),
+    "Configuration Error: RECEIVER_SERIAL_PORT has no RX pin on this board.");
+  static_assert(!PinValidation::RECEIVER_USES_TX
+    || (PinValidation::boardTxPin(Config::RECEIVER_SERIAL_PORT) != BoardConfig::PIN_NONE),
+    "Configuration Error: the receiver needs a TX pin (CRSF telemetry or SRXL2) but RECEIVER_SERIAL_PORT has none on this board. For CRSF without telemetry set TELEMETRY_TYPE to NONE.");
+  static_assert(!PinValidation::GNSS_ACTIVE
+    || ((PinValidation::boardRxPin(Config::GNSS_SERIAL_PORT) != BoardConfig::PIN_NONE)
+        && (PinValidation::boardTxPin(Config::GNSS_SERIAL_PORT) != BoardConfig::PIN_NONE)),
+    "Configuration Error: GNSS_SERIAL_PORT does not have both RX and TX pins on this board.");
+  static_assert(!Config::USE_EXTERNAL_LED || (Config::ESP32S3.LED_EXTERNAL != BoardConfig::PIN_NONE),
+    "Configuration Error: USE_EXTERNAL_LED is enabled but this board has no LED_EXTERNAL pin.");
+
+  // Pin collision check
+  static_assert(!PinValidation::pinIsDuplicated(),
+    "Configuration Error: two functions use the same GPIO. Check the outputs, serial ports, I2C, LEDs and battery pin.");
+    
+// Ensure that Monitor is globally enabled if a Monitor is used
   static_assert(Config::USE_MONITOR || (Config::MONITOR_SOURCE == MonitorSource::NONE),
     "Configuration Error: MONITOR_SOURCE needs USE_MONITOR set to true.");
 
