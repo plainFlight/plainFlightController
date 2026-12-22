@@ -32,7 +32,6 @@ DemandProcessor::DemandProcessor()
 {
   // Instantiation code receiver protocols
   ReceiverBearer::create(&radioCtrl, &m_telemetry);
-  m_normalisedData = radioCtrl->getData();  // Copy across initial data state i.e. failsafe flag state
 }
 
 
@@ -43,6 +42,17 @@ DemandProcessor::~DemandProcessor()
 {
   delete radioCtrl;
   radioCtrl = nullptr;
+}
+
+
+/**
+* @brief    Initialise class objects and data that cannot be done at instantiation.
+*/
+void
+DemandProcessor::begin()
+{
+  radioCtrl->begin();
+  m_normalisedData = radioCtrl->getData();  // Copy across initial data state i.e. failsafe flag state
 }
 
 /**

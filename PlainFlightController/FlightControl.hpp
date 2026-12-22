@@ -46,7 +46,7 @@
 class FlightControl : public Utilities
 {
   public:  
-    FlightControl(){};
+    FlightControl() : pitchPIDF(config.getPitchGains()), rollPIDF(config.getRollGains()), yawPIDF(config.getYawGains()){};
     void operate();
     void begin();
 
@@ -176,11 +176,11 @@ class FlightControl : public Utilities
     Led externLed = Led(Config::ESP32S3.LED_EXTERNAL);
     DemandProcessor rc = DemandProcessor();
     BatteryMonitor batteryMonitor = BatteryMonitor(Config::ESP32S3.BATTERY_ADC);
-    PIDF pitchPIDF = PIDF(config.getPitchGains());
-    PIDF rollPIDF = PIDF(config.getRollGains());
-    PIDF yawPIDF = PIDF(config.getYawGains());
-    IMU imu = IMU();  
-    Configurator config;  
+    Configurator config; 
+    PIDF pitchPIDF;
+    PIDF rollPIDF;
+    PIDF yawPIDF;
+    IMU imu = IMU();   
     TelemetryManager telemetryManager;
     GnssDriver gnss;
     CTimer autoLaunchTimer = CTimer(0);
