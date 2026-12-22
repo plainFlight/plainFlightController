@@ -46,7 +46,17 @@
 class FlightControl : public Utilities
 {
   public:  
-    FlightControl() : pitchPIDF(config.getPitchGains()), rollPIDF(config.getRollGains()), yawPIDF(config.getYawGains()){};
+    FlightControl() : 
+      pitchPIDF(config.getPitchGains()), 
+      rollPIDF(config.getRollGains()), 
+      yawPIDF(config.getYawGains()),
+      statusLed(Config::ESP32S3.LED_ON_BOARD, Config::ESP32S3.SINK_ONBOARD_LED),
+      statusLedNeopixel(Config::ESP32S3.LED_ON_BOARD),
+      externLed(Config::ESP32S3.LED_EXTERNAL),
+      rc(),
+      batteryMonitor(Config::ESP32S3.BATTERY_ADC)
+      {};
+
     void operate();
     void begin();
 
@@ -171,11 +181,11 @@ class FlightControl : public Utilities
     int32_t throttleAttenuation(const int32_t throttle, const float attenuation, const int32_t gain, const int32_t gainMin, const int32_t gainMax);
 
     //Objects
-    Led statusLed = Led(Config::ESP32S3.LED_ON_BOARD, Config::ESP32S3.SINK_ONBOARD_LED);
-    LedNeopixel statusLedNeopixel = LedNeopixel(Config::ESP32S3.LED_ON_BOARD);
-    Led externLed = Led(Config::ESP32S3.LED_EXTERNAL);
-    DemandProcessor rc = DemandProcessor();
-    BatteryMonitor batteryMonitor = BatteryMonitor(Config::ESP32S3.BATTERY_ADC);
+    Led statusLed;
+    LedNeopixel statusLedNeopixel;
+    Led externLed;
+    DemandProcessor rc;
+    BatteryMonitor batteryMonitor;
     Configurator config; 
     PIDF pitchPIDF;
     PIDF rollPIDF;
