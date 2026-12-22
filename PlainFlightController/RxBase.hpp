@@ -71,6 +71,12 @@ class RxBase
       virtual ~RxBase() = default;
 
       /**
+      * @brief Virtual begin method to initialise a serial receiver protocol.
+      * @details Initialises items that cannot be done during constructor instantiation.
+      */
+      virtual void begin();
+
+      /**
       * @brief Get receiver data packet.
       * @return RxPacket containing failsafe status, communication status, and normalised channel data.
       */

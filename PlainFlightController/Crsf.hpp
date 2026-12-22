@@ -121,6 +121,12 @@ class Crsf : public RxBase, public ITelemetry
     Crsf();
 
     /**
+    * @brief Used to initialise receiver protocol
+    * @details Initialises items that cannot be done during constructor instantiation.
+    */
+    void begin() override;
+
+    /**
     * @brief   Read and decode incoming CRSF stream bytes.
     * @details Implements a three-state byte-stream parser:
     *            State 0 — hunt for a valid sync byte.

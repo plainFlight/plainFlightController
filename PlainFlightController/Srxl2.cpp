@@ -256,6 +256,16 @@ Srxl2::buildHandshakeFrame(uint8_t* const buf, const uint8_t destDevId, const ui
 Srxl2::Srxl2()
 {
   m_uart = InternalConfig::resolveUart(Config::RECEIVER_SERIAL_PORT);
+}
+
+
+/**
+* @brief Used to initialise receiver protocol.
+* @details Initialises items that cannot be done during constructor instantiation.
+*/
+void
+Srxl2::begin()
+{
   m_uart->begin(SRXL2_BAUD, SERIAL_8N1,
                 InternalConfig::resolveRxPin(Config::RECEIVER_SERIAL_PORT),
                 InternalConfig::resolveTxPin(Config::RECEIVER_SERIAL_PORT),

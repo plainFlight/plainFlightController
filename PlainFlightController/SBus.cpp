@@ -44,6 +44,16 @@
 SBus::SBus()
 {
   m_uart = InternalConfig::resolveUart(Config::RECEIVER_SERIAL_PORT);
+}
+
+
+/**
+* @brief Used to initialise receiver protocol.
+* @details Initialises items that cannot be done during constructor instantiation.
+*/
+void
+SBus::begin()
+{
   m_uart->begin(SBUS_BAUD, SERIAL_8E2,
                 InternalConfig::resolveRxPin(Config::RECEIVER_SERIAL_PORT),
                 InternalConfig::resolveTxPin(Config::RECEIVER_SERIAL_PORT),
