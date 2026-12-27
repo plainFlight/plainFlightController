@@ -86,6 +86,7 @@ public:
 
   DemandProcessor();
   ~DemandProcessor();
+  void begin();
   void process(FlightState* const flightState,
                 FlightState* const lastFlightState,
                 FileSystem::Rates const * const rates,

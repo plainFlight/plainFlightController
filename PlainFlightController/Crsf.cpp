@@ -55,6 +55,16 @@
 Crsf::Crsf()
 {
   m_uart = InternalConfig::resolveUart(Config::RECEIVER_SERIAL_PORT);
+}
+
+
+/**
+* @brief Used to initialise receiver protocol.
+* @details Initialises items that cannot be done during constructor instantiation.
+*/
+void
+Crsf::begin()
+{
   m_uart->begin(CRSF_BAUD, SERIAL_8N1,
                 InternalConfig::resolveRxPin(Config::RECEIVER_SERIAL_PORT),
                 InternalConfig::resolveTxPin(Config::RECEIVER_SERIAL_PORT),

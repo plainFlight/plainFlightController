@@ -117,6 +117,7 @@ FlightControl::begin()
     Serial.print("Board: ");
     Serial.println(config.getBoardName());
 
+    rc.begin();
     batteryMonitor.begin(config.getBatteryScaler());
 
     if constexpr (Config::USE_BATTERY_TELEMETRY || (Config::GNSS_TYPE != GnssType::NONE))

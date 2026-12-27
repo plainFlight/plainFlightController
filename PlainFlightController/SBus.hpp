@@ -90,6 +90,12 @@ public:
    SBus();
 
    /**
+   * @brief Used to initialise receiver protocol
+   * @details Initialises items that cannot be done during constructor instantiation.
+   */
+   void begin() override;
+
+   /**
    * @brief Get new data from SBus receiver.
    * @details All bytes already received, up to MAX_BYTES_PER_LOOP, are taken
    *          with one UART read per call; the read does not wait for more.
