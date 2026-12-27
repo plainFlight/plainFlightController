@@ -134,6 +134,7 @@ FlightControl::begin()
     }
   }
 
+  yawPIDF.iTermDisable();     //Yaw I-gain is only enabled during heading hold mode.
   Monitor::beginAll(*this);
   (void)loopRateControl();    //Start the loop timer here so the first IMU update sees correct loop time.
 }
