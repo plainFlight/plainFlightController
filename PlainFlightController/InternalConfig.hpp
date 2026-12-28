@@ -202,6 +202,10 @@ static constexpr HardwareSerial* resolveUart(SerialPort port)
   // Heading hold cannot be used with PLANE_ADVANCED_RUDDER_ELEVATOR as yaw i-gain will fight roll commands.
   static_assert((Config::MODEL_TYPE != ModelType::PLANE_ADVANCED_RUDDER_ELEVATOR) || (!Config::USE_HEADING_HOLD),
     "Configuration Error: PLANE_ADVANCED_RUDDER_ELEVATOR cannot use HEADING_HOLD feature.");
+
+  // Heading hold cannot be used with PLANE_RUDDER_ELEVATOR as yaw i-gain will fight roll commands.
+  static_assert((Config::MODEL_TYPE != ModelType::PLANE_RUDDER_ELEVATOR) || (!Config::USE_HEADING_HOLD),
+    "Configuration Error: PLANE_RUDDER_ELEVATOR cannot use HEADING_HOLD feature.");
   //==========================================================================
   // BUILD SETTINGS
   //==========================================================================
