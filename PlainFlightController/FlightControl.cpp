@@ -767,7 +767,7 @@ FlightControl::processPIDF(DemandProcessor::Demands * const demands)
     //Fixed wing only
     if constexpr(Config::USE_HEADING_HOLD || Config::USE_AUTO_LAUNCH)
     {
-      if (rc.headingHoldActive() || rc.propHangActive())
+      if (rc.headingHoldActive() || rc.propHangActive() || (DemandProcessor::FlightState::AUTO_LAUNCH == m_flightState))
       {
         //Apply i gain to yaw
         yawPIDF.iTermEnable();
