@@ -43,7 +43,7 @@ IBus::begin()
 {
   m_uart->begin(IBUS_BAUD, SERIAL_8N1,
                 InternalConfig::resolveRxPin(Config::RECEIVER_SERIAL_PORT),
-                InternalConfig::resolveTxPin(Config::RECEIVER_SERIAL_PORT),
+                InternalConfig::RECEIVER_TX_PIN,
                 false);
   m_uart->flush();
 }

@@ -56,7 +56,7 @@ SBus::begin()
 {
   m_uart->begin(SBUS_BAUD, SERIAL_8E2,
                 InternalConfig::resolveRxPin(Config::RECEIVER_SERIAL_PORT),
-                InternalConfig::resolveTxPin(Config::RECEIVER_SERIAL_PORT),
+                InternalConfig::RECEIVER_TX_PIN,
                 true);
   m_uart->flush();
 }

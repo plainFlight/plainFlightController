@@ -268,7 +268,7 @@ Srxl2::begin()
 {
   m_uart->begin(SRXL2_BAUD, SERIAL_8N1,
                 InternalConfig::resolveRxPin(Config::RECEIVER_SERIAL_PORT),
-                InternalConfig::resolveTxPin(Config::RECEIVER_SERIAL_PORT),
+                InternalConfig::RECEIVER_TX_PIN,
                 false);
   m_uart->flush();
 }
