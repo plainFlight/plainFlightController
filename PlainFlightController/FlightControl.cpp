@@ -117,6 +117,7 @@ FlightControl::begin()
     Serial.print("Board: ");
     Serial.println(config.getBoardName());
 
+    rc.begin();
     batteryMonitor.begin(config.getBatteryScaler());
 
     if constexpr (Config::USE_BATTERY_TELEMETRY || (Config::GNSS_TYPE != GnssType::NONE))
@@ -133,7 +134,7 @@ FlightControl::begin()
     }
   }
 
-  yawPIDF.iTermDisable();
+  yawPIDF.iTermDisable();     //Yaw I-gain is only enabled during heading hold mode.
   Monitor::beginAll(*this);
   (void)loopRateControl();    //Start the loop timer here so the first IMU update sees correct loop time.
 }
@@ -766,7 +767,7 @@ FlightControl::processPIDF(DemandProcessor::Demands * const demands)
     //Fixed wing only
     if constexpr(Config::USE_HEADING_HOLD || Config::USE_AUTO_LAUNCH)
     {
-      if (rc.headingHoldActive() || rc.propHangActive())
+      if (rc.headingHoldActive() || rc.propHangActive() || (DemandProcessor::FlightState::AUTO_LAUNCH == m_flightState))
       {
         //Apply i gain to yaw
         yawPIDF.iTermEnable();
